@@ -1,0 +1,436 @@
+<title>Pop les Ballons</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&display=swap">
+<style>
+/* Layout: one full-screen sky, balloons rise from the bottom, big round play button. Single bright look on purpose. */
+:root {
+  --sky-top: #6ec6ff;
+  --sky-bottom: #c8ecff;
+  --grass: #7ccf5a;
+  --ink: #1f3550;
+  --white: #ffffff;
+  --sun: #ffd23f;
+  --font-display: "Baloo 2", "Comic Sans MS", "Chalkboard SE", system-ui, sans-serif;
+  color-scheme: light;
+}
+html, body { height: 100%; }
+body {
+  background: linear-gradient(var(--sky-top), var(--sky-bottom));
+  color: var(--ink);
+  font-family: var(--font-display);
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: manipulation;
+}
+#scene {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.sun {
+  position: absolute; top: 24px; right: max(24px, env(safe-area-inset-right, 0px));
+  width: 90px; height: 90px; border-radius: 50%;
+  background: var(--sun);
+  box-shadow: 0 0 0 14px rgba(255,210,63,.35), 0 0 0 30px rgba(255,210,63,.15);
+}
+.cloud {
+  position: absolute; height: 46px; width: 140px; border-radius: 40px;
+  background: var(--white); opacity: .9;
+  animation: drift linear infinite;
+}
+.cloud::before, .cloud::after {
+  content: ""; position: absolute; background: var(--white); border-radius: 50%;
+}
+.cloud::before { width: 64px; height: 64px; left: 22px; top: -30px; }
+.cloud::after { width: 48px; height: 48px; left: 70px; top: -20px; }
+@keyframes drift { from { transform: translateX(-200px); } to { transform: translateX(calc(100vw + 200px)); } }
+.grass {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 9vh;
+  background: var(--grass);
+  border-radius: 50% 50% 0 0 / 30% 30% 0 0;
+}
+
+.balloon {
+  position: absolute; left: 0; top: 0;
+  will-change: transform;
+  cursor: pointer;
+}
+.balloon .body {
+  width: var(--s); height: calc(var(--s) * 1.18);
+  border-radius: 50% 50% 48% 48% / 55% 55% 45% 45%;
+  background: radial-gradient(circle at 32% 28%, rgba(255,255,255,.75) 0 8%, transparent 9%),
+              radial-gradient(circle at 40% 35%, var(--c-light), var(--c) 60%, var(--c-dark));
+  box-shadow: inset -8px -10px 0 rgba(0,0,0,.08);
+  position: relative;
+}
+.balloon .body::after {
+  content: ""; position: absolute; left: 50%; bottom: -10px; transform: translateX(-50%);
+  border-left: 10px solid transparent; border-right: 10px solid transparent;
+  border-bottom: 14px solid var(--c-dark);
+}
+.balloon .string {
+  width: 2px; height: calc(var(--s) * .8); margin: 8px auto 0;
+  background: rgba(31,53,80,.45);
+  transform-origin: top; animation: sway 1.6s ease-in-out infinite alternate;
+}
+@keyframes sway { from { transform: rotate(-6deg); } to { transform: rotate(6deg); } }
+
+.reveal {
+  position: absolute; pointer-events: none; text-align: center;
+  transform: translate(-50%, -50%);
+  animation: rise 2.2s ease-out forwards;
+}
+.reveal .animal { font-size: clamp(80px, 22vw, 150px); line-height: 1; }
+.reveal .word {
+  font-size: clamp(28px, 7vw, 48px); font-weight: 800; color: var(--white);
+  text-shadow: 0 3px 0 var(--ink), 0 -2px 0 var(--ink), 2px 0 0 var(--ink), -2px 0 0 var(--ink);
+  white-space: nowrap;
+}
+@keyframes rise {
+  0% { transform: translate(-50%, -50%) scale(.2); opacity: 0; }
+  15% { transform: translate(-50%, -50%) scale(1.15); opacity: 1; }
+  25% { transform: translate(-50%, -50%) scale(1); }
+  75% { opacity: 1; }
+  100% { transform: translate(-50%, -110%) scale(1); opacity: 0; }
+}
+.bit {
+  position: absolute; width: 14px; height: 14px; border-radius: 50%;
+  pointer-events: none;
+}
+.star {
+  position: absolute; pointer-events: none; font-size: 38px;
+  transform: translate(-50%, -50%);
+  animation: twinkle .9s ease-out forwards;
+}
+@keyframes twinkle {
+  from { transform: translate(-50%, -50%) scale(.3) rotate(0); opacity: 1; }
+  to { transform: translate(-50%, -90%) scale(1.3) rotate(90deg); opacity: 0; }
+}
+
+.counter {
+  position: absolute; top: 18px; left: max(18px, env(safe-area-inset-left, 0px));
+  display: flex; align-items: center; gap: 8px;
+  background: rgba(255,255,255,.85); border-radius: 999px;
+  padding: 6px 18px 6px 10px;
+  font-size: 30px; font-weight: 800; font-variant-numeric: tabular-nums;
+  z-index: 5;
+}
+.counter .dot { font-size: 30px; }
+
+.overlay {
+  position: absolute; inset: 0; z-index: 10;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 24px; text-align: center;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.overlay h1 {
+  margin: 0; font-size: clamp(44px, 12vw, 96px); line-height: .95; font-weight: 800;
+  color: var(--white); text-wrap: balance;
+  text-shadow: 0 5px 0 var(--ink), 0 -3px 0 var(--ink), 3px 0 0 var(--ink), -3px 0 0 var(--ink);
+}
+.overlay p { margin: 0; font-size: 20px; font-weight: 600; max-width: 30ch; }
+.play {
+  width: 170px; height: 170px; border-radius: 50%; border: 0;
+  background: #ff5a5f; color: var(--white);
+  box-shadow: 0 10px 0 #c9343a;
+  display: grid; place-items: center; cursor: pointer;
+  animation: bounce 1.2s ease-in-out infinite;
+}
+.play:active { transform: translateY(8px); box-shadow: 0 2px 0 #c9343a; }
+.play:focus-visible { outline: 6px solid var(--ink); outline-offset: 6px; }
+.play svg { width: 80px; height: 80px; margin-left: 12px; }
+@keyframes bounce { 50% { transform: translateY(-12px); } }
+
+.bravo {
+  position: absolute; inset: 0; z-index: 8; pointer-events: none;
+  display: grid; place-items: center;
+}
+.bravo span {
+  font-size: clamp(60px, 18vw, 140px); font-weight: 800; color: var(--sun);
+  text-shadow: 0 6px 0 var(--ink), 0 -3px 0 var(--ink), 3px 0 0 var(--ink), -3px 0 0 var(--ink);
+  animation: pop 2.4s ease-out forwards;
+}
+@keyframes pop {
+  0% { transform: scale(0) rotate(-20deg); }
+  20% { transform: scale(1.2) rotate(6deg); }
+  30% { transform: scale(1) rotate(0); }
+  80% { opacity: 1; }
+  100% { opacity: 0; transform: scale(1.1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cloud, .play, .balloon .string { animation: none; }
+}
+</style>
+
+<div id="scene">
+  <div class="sun"></div>
+  <div class="cloud" style="top:12%; animation-duration:60s; animation-delay:-20s"></div>
+  <div class="cloud" style="top:28%; animation-duration:80s; animation-delay:-55s; transform:scale(.7)"></div>
+  <div class="cloud" style="top:6%; animation-duration:95s; animation-delay:-5s"></div>
+  <div class="grass"></div>
+
+  <div class="counter" id="counter" hidden><span class="dot">🎈</span><span id="count">0</span></div>
+
+  <div class="overlay" id="start">
+    <h1>Pop les Ballons</h1>
+    <button class="play" id="playBtn" aria-label="Jouer">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#ffffff" d="M6 3.5v17a1 1 0 0 0 1.5.86l14-8.5a1 1 0 0 0 0-1.72l-14-8.5A1 1 0 0 0 6 3.5z"/></svg>
+    </button>
+    <p>Touche les ballons pour découvrir les animaux. Monte le son&nbsp;!</p>
+  </div>
+</div>
+
+<script>
+(() => {
+  const scene = document.getElementById('scene');
+  const startEl = document.getElementById('start');
+  const counterEl = document.getElementById('counter');
+  const countEl = document.getElementById('count');
+
+  const COLORS = [
+    { name: 'rouge',  c: '#ff4d4f', l: '#ff9a9b', d: '#c42e30' },
+    { name: 'bleu',   c: '#2f80ed', l: '#8ab9ff', d: '#1c5bb0' },
+    { name: 'jaune',  c: '#ffcf1f', l: '#fff08a', d: '#d9a400' },
+    { name: 'vert',   c: '#3cc760', l: '#9ae9a9', d: '#25913f' },
+    { name: 'orange', c: '#ff8a1f', l: '#ffc27a', d: '#cf6200' },
+    { name: 'violet', c: '#9b5de5', l: '#cfaaf7', d: '#6f35b5' },
+    { name: 'rose',   c: '#ff6fb5', l: '#ffb8dc', d: '#d4418b' },
+  ];
+  const ANIMALS = [
+    { e: '🐱', name: 'Le chat',      cri: 'Miaou !' },
+    { e: '🐶', name: 'Le chien',     cri: 'Ouaf ouaf !' },
+    { e: '🐮', name: 'La vache',     cri: 'Meuh !' },
+    { e: '🦆', name: 'Le canard',    cri: 'Coin coin !' },
+    { e: '🐷', name: 'Le cochon',    cri: 'Groin groin !' },
+    { e: '🐑', name: 'Le mouton',    cri: 'Bêêê !' },
+    { e: '🦁', name: 'Le lion',      cri: 'Roooar !' },
+    { e: '🐔', name: 'La poule',     cri: 'Cot cot !' },
+    { e: '🐸', name: 'La grenouille',cri: 'Croâ croâ !' },
+    { e: '🐴', name: 'Le cheval',    cri: 'Hiii !' },
+    { e: '🐭', name: 'La souris',    cri: 'Couic couic !' },
+    { e: '🐘', name: "L'éléphant",   cri: 'Pouuuet !' },
+    { e: '🐵', name: 'Le singe',     cri: 'Hou hou ha ha !' },
+    { e: '🐝', name: "L'abeille",    cri: 'Bzzzz !' },
+  ];
+  const MAX_BALLOONS = 5;
+  const BRAVO_EVERY = 10;
+
+  let audio = null;
+  let running = false;
+  let popped = 0;
+  let balloons = [];
+  let lastSpawn = 0;
+  let lastAnimal = -1;
+  let frenchVoice = null;
+
+  // ---------- Son ----------
+  function initAudio() {
+    try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch (e) { audio = null; }
+  }
+  function tone(freq, dur, type = 'sine', vol = .25, slideTo) {
+    if (!audio) return;
+    const t = audio.currentTime;
+    const o = audio.createOscillator();
+    const g = audio.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(freq, t);
+    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(.001, t + dur);
+    o.connect(g).connect(audio.destination);
+    o.start(t); o.stop(t + dur);
+  }
+  function popSound() {
+    if (!audio) return;
+    const t = audio.currentTime;
+    const len = Math.floor(audio.sampleRate * .12);
+    const buf = audio.createBuffer(1, len, audio.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
+    const src = audio.createBufferSource();
+    const g = audio.createGain();
+    g.gain.value = .5;
+    src.buffer = buf; src.connect(g).connect(audio.destination); src.start(t);
+    tone(600, .15, 'triangle', .2, 1200);
+  }
+  const NOTES = [523, 587, 659, 784, 880, 1047];
+  function twinkleSound() { tone(NOTES[Math.floor(Math.random() * NOTES.length)], .35, 'sine', .15); }
+  function fanfare() {
+    [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => tone(f, .35, 'triangle', .22), i * 150));
+  }
+
+  // ---------- Voix ----------
+  function pickVoice() {
+    try {
+      const voices = speechSynthesis.getVoices();
+      frenchVoice = voices.find(v => v.lang && v.lang.toLowerCase().startsWith('fr')) || null;
+    } catch (e) {}
+  }
+  try { speechSynthesis.onvoiceschanged = pickVoice; pickVoice(); } catch (e) {}
+  function say(text) {
+    try {
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'fr-FR'; u.rate = .9; u.pitch = 1.3;
+      if (frenchVoice) u.voice = frenchVoice;
+      speechSynthesis.speak(u);
+    } catch (e) {}
+  }
+
+  // ---------- Ballons ----------
+  function size() { return Math.round(Math.max(90, Math.min(150, window.innerWidth * .26))); }
+
+  function spawn() {
+    const col = COLORS[Math.floor(Math.random() * COLORS.length)];
+    const s = size();
+    const el = document.createElement('div');
+    el.className = 'balloon';
+    el.style.setProperty('--s', s + 'px');
+    el.style.setProperty('--c', col.c);
+    el.style.setProperty('--c-light', col.l);
+    el.style.setProperty('--c-dark', col.d);
+    el.innerHTML = '<div class="body"></div><div class="string"></div>';
+    const w = scene.clientWidth;
+    const b = {
+      el, col, s,
+      x: Math.random() * Math.max(10, w - s - 20) + 10,
+      y: scene.clientHeight + 20,
+      speed: 40 + Math.random() * 35,          // pixels par seconde : lent pour les petits doigts
+      wobble: Math.random() * Math.PI * 2,
+    };
+    el.addEventListener('pointerdown', ev => { ev.stopPropagation(); popBalloon(b); });
+    scene.appendChild(el);
+    balloons.push(b);
+  }
+
+  function popBalloon(b) {
+    if (b.gone) return;
+    b.gone = true;
+    const cx = b.x + b.s / 2;
+    const cy = b.y + b.s * .59;
+    b.el.remove();
+    balloons = balloons.filter(x => x !== b);
+    popSound();
+    burst(cx, cy, b.col.c);
+
+    let i;
+    do { i = Math.floor(Math.random() * ANIMALS.length); } while (i === lastAnimal && ANIMALS.length > 1);
+    lastAnimal = i;
+    const a = ANIMALS[i];
+    const r = document.createElement('div');
+    r.className = 'reveal';
+    const left = Math.min(Math.max(cx, 110), scene.clientWidth - 110);
+    const top = Math.min(Math.max(cy, 140), scene.clientHeight - 140);
+    r.style.left = left + 'px';
+    r.style.top = top + 'px';
+    r.innerHTML = `<div class="animal">${a.e}</div><div class="word">${a.name.replace(/^(Le |La |L')/, '')}</div>`;
+    scene.appendChild(r);
+    setTimeout(() => r.remove(), 2300);
+
+    popped++;
+    countEl.textContent = popped;
+    if (popped % BRAVO_EVERY === 0) {
+      setTimeout(celebrate, 600);
+      say(`${cap(b.col.name)} ! ${a.name}. ${a.cri} Bravo !`);
+    } else {
+      say(`${cap(b.col.name)} ! ${a.name}. ${a.cri}`);
+    }
+  }
+  const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+
+  function burst(x, y, color) {
+    for (let i = 0; i < 14; i++) {
+      const p = document.createElement('div');
+      p.className = 'bit';
+      p.style.background = i % 3 === 0 ? '#ffffff' : color;
+      p.style.left = x + 'px'; p.style.top = y + 'px';
+      scene.appendChild(p);
+      const ang = (Math.PI * 2 * i) / 14;
+      const dist = 70 + Math.random() * 60;
+      p.animate([
+        { transform: 'translate(-50%,-50%) scale(1)', opacity: 1 },
+        { transform: `translate(calc(-50% + ${Math.cos(ang) * dist}px), calc(-50% + ${Math.sin(ang) * dist}px)) scale(.3)`, opacity: 0 }
+      ], { duration: 600, easing: 'cubic-bezier(.2,.8,.3,1)' }).onfinish = () => p.remove();
+    }
+  }
+
+  function sparkle(x, y) {
+    const s = document.createElement('div');
+    s.className = 'star';
+    s.textContent = '⭐';
+    s.style.left = x + 'px'; s.style.top = y + 'px';
+    scene.appendChild(s);
+    setTimeout(() => s.remove(), 950);
+    twinkleSound();
+  }
+
+  function celebrate() {
+    fanfare();
+    const b = document.createElement('div');
+    b.className = 'bravo';
+    b.innerHTML = '<span>Bravo !</span>';
+    scene.appendChild(b);
+    setTimeout(() => b.remove(), 2500);
+    const w = scene.clientWidth;
+    for (let i = 0; i < 40; i++) {
+      const c = document.createElement('div');
+      c.className = 'bit';
+      const col = COLORS[i % COLORS.length].c;
+      c.style.background = col;
+      c.style.borderRadius = i % 2 ? '50%' : '3px';
+      c.style.left = Math.random() * w + 'px';
+      c.style.top = '-20px';
+      scene.appendChild(c);
+      c.animate([
+        { transform: 'translateY(0) rotate(0)' },
+        { transform: `translateY(${scene.clientHeight + 40}px) rotate(${360 + Math.random() * 360}deg)` }
+      ], { duration: 1800 + Math.random() * 1400, delay: Math.random() * 400, easing: 'ease-in' }).onfinish = () => c.remove();
+    }
+  }
+
+  // ---------- Boucle ----------
+  let last = performance.now();
+  function loop(now) {
+    const dt = Math.min(.05, (now - last) / 1000);
+    last = now;
+    if (running) {
+      if (balloons.length < MAX_BALLOONS && now - lastSpawn > 900) { spawn(); lastSpawn = now; }
+      for (const b of balloons.slice()) {
+        b.y -= b.speed * dt;
+        b.wobble += dt * 1.4;
+        const dx = Math.sin(b.wobble) * 14;
+        b.el.style.transform = `translate(${b.x + dx}px, ${b.y}px)`;
+        if (b.y < -b.s * 2.2) { b.el.remove(); balloons = balloons.filter(x => x !== b); }
+      }
+    }
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+
+  // Toucher le ciel fait des étoiles : aucun toucher n'est "raté"
+  scene.addEventListener('pointerdown', ev => {
+    if (!running) return;
+    const r = scene.getBoundingClientRect();
+    sparkle(ev.clientX - r.left, ev.clientY - r.top);
+  });
+  scene.addEventListener('contextmenu', ev => ev.preventDefault());
+
+  async function start() {
+    initAudio();
+    startEl.hidden = true;
+    counterEl.hidden = false;
+    running = true;
+    say('Attrape les ballons !');
+    try { if (navigator.wakeLock) await navigator.wakeLock.request('screen'); } catch (e) {}
+    try { if (document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen(); } catch (e) {}
+  }
+  document.getElementById('playBtn').addEventListener('click', start);
+})();
+</script>
