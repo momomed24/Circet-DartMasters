@@ -31,8 +31,7 @@ logo_a.save("work/logo-mask.png")
 # ---------- 2. hommes de gauche/droite : on n'efface que la tête/le cou de l'ancien homme du milieu ----------
 clear = Image.new("L", (W, H), 0)
 cd = ImageDraw.Draw(clear)
-cd.polygon([(262, 0), (430, 0), (432, 150), (410, 215), (395, 262), (300, 262), (268, 215)], fill=255)   # tête + cou
-cd.polygon([(300, 195), (408, 195), (424, 345), (288, 345)], fill=255)                                     # centre du buste
+cd.polygon([(262, 0), (424, 0), (424, 141), (395, 143), (386, 162), (353, 197), (334, 194), (316, 176), (292, 178), (268, 150)], fill=255)   # tête seule
 cd.rectangle([158, 417, 216, 450], fill=255); cd.rectangle([460, 423, 512, 452], fill=255)   # taches noires sous les coins du logo
 clear = clear.filter(ImageFilter.GaussianBlur(2.2))                                                       # bord adouci
 a_lr = np.array(cut.split()[3]).astype(float) / 255
@@ -65,43 +64,35 @@ people_u = people_u.filter(ImageFilter.UnsharpMask(radius=2.2, percent=90, thres
 
 lg = src.convert("RGBA"); lg.putalpha(logo_a); logo_layer = lg
 
-# ---------- 3. nouvel homme (haute résolution) ----------
+# ---------- 3. nouvel homme : tête seule (haute résolution), posée dans le col du blouson d'origine ----------
 man = Image.open("work/lunettes-cut.png").convert("RGBA")
-mw, mh = man.size
-# épaules : on prolonge de chaque côté en reflétant une bande de costume, bords de l'épaule en pente
-ext = 190
-arr = np.array(man)
-canvas = np.zeros((mh, mw + 2 * ext, 4), np.uint8)
-canvas[:, ext:ext + mw] = arr
-ys = 1760                                  # hauteur où l'épaule touche le bord du cadre
-slope = np.tan(np.radians(16))
-for d in range(1, ext + 1):
-    top = int(ys + d * slope)
-    # gauche : pixel (-d) <- pixel (+d) ; droite : symétrique
-    canvas[top:, ext - d] = arr[top:, min(d, mw - 1)]
-    canvas[top:, ext + mw - 1 + d] = arr[top:, max(mw - 1 - d, 0)]
-    # remplit l'alpha sous la pente
-    canvas[top:, ext - d, 3] = 255
-    canvas[top:, ext + mw - 1 + d, 3] = 255
-man = Image.fromarray(canvas)
-# dimensionnement : hauteur de tête (cheveux->menton) ~ 190 px de la base ; en px haute-def : * S
-head_h_src = (1700 - 524)                   # mesuré sur la photo d'origine (px)
-scale = (182 * S) / head_h_src
-mw2, mh2 = int(man.width * scale), int(man.height * scale)
-man = man.resize((mw2, mh2), Image.LANCZOS)
-cx_dst = int(337 * S); top_dst = int(22 * S)
-x0 = cx_dst - mw2 // 2
-y0 = top_dst - int(524 * scale)
+CHIN_Y, CHIN_X, HAIR_Y = 1700, 600, 524          # repères mesurés sur la photo d'origine
+a_m = np.array(man.split()[3]).astype(float)
+yy_m = np.arange(man.height)[:, None]
+a_m *= np.clip((1765 - yy_m) / 75.0, 0, 1)        # fondu sous le menton : la tête se pose dans le col
+# sous le niveau des oreilles on ne garde que le visage/cou (on retire chemise, col et veste beige de la photo)
+hsv_m = np.array(man.convert("RGB").convert("HSV")).astype(float)
+skin_or_beard = ((hsv_m[..., 1] > 48) | (hsv_m[..., 2] < 120)).astype(np.uint8)       # peau / barbe, pas chemise ni veste beige
+skin_or_beard = ndi.binary_opening(skin_or_beard, iterations=3)
+skin_or_beard = ndi.binary_closing(skin_or_beard, iterations=6)
+skin_or_beard = ndi.binary_fill_holes(skin_or_beard)
+keep = np.where(np.arange(man.height)[:, None] < 1450, 1.0, skin_or_beard.astype(float))
+keep = np.array(Image.fromarray((keep * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(5))).astype(float) / 255
+a_m *= keep
+man.putalpha(Image.fromarray(a_m.astype(np.uint8)))
+man = man.crop((0, 0, man.width, 1800))
+scale = (172 * S) / (CHIN_Y - HAIR_Y)
+man = man.resize((int(man.width * scale), int(man.height * scale)), Image.LANCZOS)
+x0 = int(345 * S - CHIN_X * scale)
+y0 = int(194 * S - CHIN_Y * scale)
 
 # ---------- 4. assemblage en haute définition ----------
 BW, BH = W * S, H * S
-def up(im):
-    im = im.resize((BW, BH), Image.LANCZOS)
-    return im
-logo_u = up(logo_layer).filter(ImageFilter.UnsharpMask(radius=2.2, percent=110, threshold=2))
+logo_u = logo_layer.resize((BW, BH), Image.LANCZOS).filter(ImageFilter.UnsharpMask(radius=2.2, percent=110, threshold=2))
 out = Image.new("RGBA", (BW, BH), (0, 0, 0, 0))
-out.alpha_composite(man, (x0, y0)) if (x0 >= 0 and y0 >= 0) else out.paste(man, (x0, y0), man)
 out.alpha_composite(people_u)
+tmp = Image.new("RGBA", (BW, BH), (0, 0, 0, 0)); tmp.paste(man, (x0, y0), man)
+out.alpha_composite(tmp)
 out.alpha_composite(logo_u)
 out.save("work/composite-raw.png")
-print("raw", out.size, "man at", x0, y0, "size", man.size)
+print("raw", out.size, "head at", x0, y0, "size", man.size)
