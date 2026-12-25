@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>La Grande Course des Copains</title>
-<meta name="claude:search" content="Un jeu de course sans fin à jouer en famille sur la télé, de 1 à 4 joueurs en équipe. Chaque joueur a un seul bouton pour sauter, ramasse des étoiles et évite les obstacles. Dessins colorés de petites créatures rondes.">
+<meta name="claude:search" content="Un jeu de course sans fin à jouer en famille sur la télé, de 1 à 8 joueurs en équipe. Chaque joueur a un seul bouton pour sauter, ramasse des étoiles et évite les obstacles. Dessins colorés de petites créatures rondes.">
 <style>
   html,body{margin:0;height:100%;background:#14122b;overflow:hidden;touch-action:none;
     font-family:"Trebuchet MS",system-ui,sans-serif;user-select:none;-webkit-user-select:none}
@@ -22,10 +22,14 @@
 const W = 1600, H = 900, SOL = 730, G = 3000, SAUT = 1150;
 const cv = document.getElementById('c'), x = cv.getContext('2d');
 const COPAINS = [
-  {nom:'Fraise',  coul:'#ff5d73', touche:'A',       keys:['a','q']},
-  {nom:'Myrtille',coul:'#4f8cff', touche:'P',       keys:['p','m']},
-  {nom:'Citron',  coul:'#ffc62e', touche:'ESPACE',  keys:[' ','enter']},
-  {nom:'Kiwi',    coul:'#4ccf6b', touche:'↑',       keys:['arrowup']}
+  {nom:'Fraise',  coul:'#ff5d73', touche:'A',   key:'a'},
+  {nom:'Myrtille',coul:'#4f8cff', touche:'P',   key:'p'},
+  {nom:'Citron',  coul:'#ffc62e', touche:'Esp', key:' '},
+  {nom:'Kiwi',    coul:'#4ccf6b', touche:'↑',   key:'arrowup'},
+  {nom:'Prune',   coul:'#a66bff', touche:'T',   key:'t'},
+  {nom:'Mangue',  coul:'#ff8c2e', touche:'W',   key:'w'},
+  {nom:'Lagon',   coul:'#25cfd6', touche:'N',   key:'n'},
+  {nom:'Coco',    coul:'#b8855a', touche:'=',   key:'='}
 ];
 const MODES = [
   {nom:'Tranquille (petits)', coeurs:5, v0:360, vmax:620, acc:3},
@@ -40,7 +44,7 @@ const MONDES = [
   {nom:'Le pays bonbon',ciel:['#ffa8d8','#fff0c9'], colline:'#c79bff', sol:'#ff7eb6', terre:'#9b5ab0'}
 ];
 
-let nb = 2, mode = 1, etat = 'menu', joueurs = [], obstacles = [], etoiles = [], parts = [];
+let nb = 8, mode = 1, etat = 'menu', joueurs = [], obstacles = [], etoiles = [], parts = [];
 let dist = 0, vit = 0, score = 0, jauge = 0, prochain = 0, temps = 0, finDepuis = 0;
 let message = '', messageT = 0, record = 0, zones = [];
 try { record = Number(localStorage.getItem('copains-record')) || 0; } catch(e) {}
@@ -61,7 +65,7 @@ function reveilleSon() {
 
 /* ---------- partie ---------- */
 function demarrer() {
-  joueurs = COPAINS.slice(0, nb).map((c, i) => ({...c, x:230 + i*130, y:SOL, vy:0, sauts:0,
+  joueurs = COPAINS.slice(0, nb).map((c, i) => ({...c, x:nb > 4 ? 150 + i*105 : 230 + i*130, y:SOL, vy:0, sauts:0,
     coeurs:MODES[mode].coeurs, invincible:2, bulle:0, etoiles:0}));
   obstacles = []; etoiles = []; parts = [];
   dist = 0; vit = MODES[mode].v0; score = 0; jauge = 0; prochain = 900;
@@ -133,12 +137,12 @@ function maj(dt) {
       const touche = Math.abs(o.x - j.x) < o.l/2 + 24 && j.y > o.bas - o.h + 8 && j.y - 70 < o.bas - 8;
       if (!touche) continue;
       j.coeurs--; j.invincible = 1.8; eclats(j.x, j.y-40, j.coul); son(160, .3, 'sawtooth', -90);
-      if (j.coeurs <= 0) { j.bulle = 7; annonce(j.nom + ' est dans une bulle : tenez bon !'); }
+      if (j.coeurs <= 0) { j.bulle = 6 + nb*1.5; annonce(j.nom + ' est dans une bulle : tenez bon !'); }
       break;
     }
   }
-  if (jauge >= 15) {
-    jauge -= 15; annonce('Cœur bonus pour toute l\'équipe !'); son(700, .5, 'triangle', 700);
+  if (jauge >= seuil()) {
+    jauge -= seuil(); annonce('Cœur bonus pour toute l\'équipe !'); son(700, .5, 'triangle', 700);
     for (const j of joueurs) {
       if (j.bulle > 0) j.bulle = .01;
       else j.coeurs = Math.min(m.coeurs, j.coeurs + 1);
@@ -146,6 +150,7 @@ function maj(dt) {
   }
   if (joueurs.every(j => j.bulle > 0)) finir();
 }
+function seuil() { return 10 + nb*2; }
 function total() { return score + Math.floor(dist); }
 function finir() {
   etat = 'fin'; finDepuis = temps; document.body.classList.remove('joue');
@@ -181,13 +186,14 @@ function copain(px, py, c, i, court, r = 40) {
   const s = r/40, pas = court ? Math.sin(temps*16 + i*2)*9 : 0;
   x.save(); x.translate(px, py); x.scale(s, s);
   boite(-24+pas, -14, 20, 16, 8, '#14122b'); boite(6-pas, -14, 20, 16, 8, '#14122b');
-  if (i === 1) for (const d of [-22, 22]) rond(d, -74, 13, c);
-  if (i === 2) { x.fillStyle = c; for (const d of [-22, 0, 22]) { x.beginPath(); x.moveTo(d-12,-68); x.lineTo(d,-98); x.lineTo(d+12,-68); x.fill(); } }
-  if (i === 3) for (const d of [-18, 18]) boite(d-9, -106, 18, 46, 9, c);
+  if (i % 4 === 1) for (const d of [-22, 22]) rond(d, -74, 13, c);
+  if (i % 4 === 2) { x.fillStyle = c; for (const d of [-22, 0, 22]) { x.beginPath(); x.moveTo(d-12,-68); x.lineTo(d,-98); x.lineTo(d+12,-68); x.fill(); } }
+  if (i % 4 === 3) for (const d of [-18, 18]) boite(d-9, -106, 18, 46, 9, c);
   rond(0, -44, 40, c);
-  if (i === 0) boite(-6, -98, 26, 16, 8, '#3fae4f');
+  if (i % 4 === 0) boite(-6, -98, 26, 16, 8, '#3fae4f');
   for (const d of [-2, 24]) { rond(d, -54, 12, '#fff'); rond(d+4, -53, 6, '#14122b'); }
   x.lineWidth = 4; x.strokeStyle = '#14122b'; x.beginPath(); x.arc(12, -36, 13, .2, 2.9); x.stroke();
+  if (i > 3) { x.lineWidth = 5; x.beginPath(); x.moveTo(-30,-24); x.quadraticCurveTo(0,-8,30,-24); x.strokeStyle = '#fff'; x.stroke(); }
   x.restore();
 }
 function obstacle(o) {
@@ -233,12 +239,13 @@ function dessiner() {
   if (etat === 'menu') {
     texte('La Grande Course des Copains', W/2, 90, 80, '#ffe14a');
     texte('Une seule équipe, un seul bouton chacun : SAUTEZ ! (deux fois = double saut)', W/2, 170, 34);
-    for (let n = 1; n <= 4; n++) bouton(260 + (n-1)*280, 215, 240, 70, n + (n > 1 ? ' joueurs' : ' joueur'), nb === n, () => nb = n);
+    texte('Joueurs :', 250, 250, 36);
+    for (let n = 1; n <= 8; n++) bouton(370 + (n-1)*135, 215, 115, 70, String(n), nb === n, () => nb = n);
     COPAINS.forEach((c, i) => {
-      const px = 380 + i*280;
+      const px = 135 + i*190;
       x.globalAlpha = i < nb ? 1 : .25;
-      copain(px, 480, c.coul, i, true, 60);
-      texte(c.nom, px, 515, 36, c.coul); texte('Touche ' + c.touche, px, 558, 28);
+      copain(px, 480, c.coul, i, true, 52);
+      texte(c.nom, px, 515, 36, c.coul); texte('Touche ' + c.touche, px, 558, 26);
       x.globalAlpha = 1;
     });
     MODES.forEach((m, i) => bouton(290 + i*350, 600, 320, 70, m.nom, mode === i, () => mode = i, 28));
@@ -258,15 +265,17 @@ function dessiner() {
       }
     });
     joueurs.forEach((j, i) => {
-      const px = 30 + i*250;
-      boite(px, 20, 230, 110, 18, '#14122bbb');
-      texte(j.nom + ' [' + (j.touche === 'ESPACE' ? '␣' : j.touche) + ']', px+115, 50, 28, j.coul);
-      texte(j.bulle > 0 ? 'bulle…' : '♥'.repeat(j.coeurs), px+115, 98, 34, '#ff5d73');
+      const px = 16 + i*158;
+      boite(px, 20, 150, 110, 18, '#14122bbb');
+      texte(j.nom, px+75, 47, 26, j.coul); texte('[' + j.touche + ']', px+75, 77, 20);
+      texte(j.bulle > 0 ? 'bulle…' : '♥'.repeat(j.coeurs), px+75, 108, 28, '#ff5d73');
     });
-    texte('Score ' + total(), 1570, 55, 52, '#ffe14a', 'right');
-    texte(Math.floor(dist) + ' m  •  record ' + record, 1570, 110, 28, '#fff', 'right');
+    texte('★ ' + total(), 1580, 55, 46, '#ffe14a', 'right');
+    texte(Math.floor(dist) + ' m', 1580, 105, 28, '#fff', 'right');
+    texte('record ' + record, 1580, 140, 24, '#fff', 'right');
+    if (tactile && etat === 'jeu') zonesTactiles();
     boite(600, 845, 400, 22, 11, '#14122bbb');
-    if (jauge > 0) boite(600, 845, Math.max(22, 400*jauge/15), 22, 11, '#ffe14a');
+    if (jauge > 0) boite(600, 845, Math.max(22, 400*jauge/seuil()), 22, 11, '#ffe14a');
     texte('★ cœur bonus', 1020, 856, 26, '#fff', 'left');
     if (etat === 'jeu' && messageT > 0) texte(message, W/2, 230, 54);
     if (etat === 'pause') {
@@ -280,14 +289,26 @@ function dessiner() {
       texte(message, W/2, 130, 90, '#ffe14a');
       texte('Score : ' + total() + '   •   ' + Math.floor(dist) + ' mètres', W/2, 250, 48);
       joueurs.forEach((j, i) => {
-        const px = W/2 + (i - (joueurs.length-1)/2)*260;
-        copain(px, 480, j.coul, i, false, 55); texte(j.etoiles + ' ★', px, 525, 40, j.coul);
+        const px = W/2 + (i - (joueurs.length-1)/2)*185;
+        copain(px, 480, j.coul, i, false, 50); texte(j.etoiles + ' ★', px, 525, 40, j.coul);
       });
       bouton(470, 620, 320, 90, '↻ Rejouer', true, demarrer);
       bouton(830, 620, 320, 90, 'Menu', false, menu);
     }
   }
   for (const p of parts) rond(p.x, p.y, 8*p.t + 2, p.coul);
+}
+// Sur tablette : une case par joueur, sur deux rangées à partir de 5
+function grille() { const rangs = nb > 4 ? 2 : 1; return {rangs, cols:Math.ceil(nb/rangs)}; }
+function zonesTactiles() {
+  const {rangs, cols} = grille();
+  x.globalAlpha = .45;
+  joueurs.forEach((j, i) => {
+    const l = W/cols, h = (H-180)/rangs, px = (i%cols)*l, py = 180 + (i/cols|0)*h;
+    x.strokeStyle = j.coul; x.lineWidth = 5; x.strokeRect(px+8, py+8, l-16, h-16);
+    texte(j.nom, px+l/2, py+40, 30, j.coul);
+  });
+  x.globalAlpha = 1;
 }
 function menu() { etat = 'menu'; document.body.classList.remove('joue'); }
 function pause() {
@@ -305,15 +326,15 @@ addEventListener('keydown', ev => {
   reveilleSon();
   if (k === 'escape' || k === 'backspace') { pause(); return; }
   if (etat === 'menu') {
-    if (k >= '1' && k <= '4') nb = Number(k);
+    if (k >= '1' && k <= '8') nb = Number(k);
     if (k === 'arrowleft') nb = Math.max(1, nb-1);
-    if (k === 'arrowright') nb = Math.min(4, nb+1);
+    if (k === 'arrowright') nb = Math.min(8, nb+1);
     if (k === 'arrowdown') mode = (mode+1) % 3;
     if (k === 'enter') demarrer();
   } else if (etat === 'fin') { if (k === 'enter') lancerSiPret(); }
   else if (etat === 'pause') { if (k === 'enter') pause(); }
   else {
-    const i = joueurs.findIndex(j => j.keys.includes(k));
+    const i = joueurs.findIndex(j => j.key === k);
     if (i >= 0) sauter(i);
     else if (nb === 1) sauter(0);
   }
@@ -325,13 +346,19 @@ addEventListener('pointerdown', ev => {
   const px = (ev.clientX - r.left - (r.width - W*s)/2)/s, py = (ev.clientY - r.top - (r.height - H*s)/2)/s;
   if (etat === 'jeu') {
     if (px > 1450 && py > 780) pause();
-    else sauter(Math.max(0, Math.min(nb-1, Math.floor(ev.clientX / r.width * nb))));
+    else {
+      const {rangs, cols} = grille();
+      const col = Math.max(0, Math.min(cols-1, ev.clientX / r.width * cols | 0));
+      const rang = Math.max(0, Math.min(rangs-1, (py-180) / ((H-180)/rangs) | 0));
+      sauter(Math.min(nb-1, rang*cols + col));
+    }
     return;
   }
   const z = zones.find(z => px >= z.x && px <= z.x+z.l && py >= z.y && py <= z.y+z.h);
   if (z) z.action();
 });
 const avantPad = {};
+const tactile = matchMedia('(pointer: coarse)').matches;
 function manettes() {
   let pads = [];
   try { pads = [...navigator.getGamepads()].filter(Boolean); } catch(e) {}
@@ -339,10 +366,16 @@ function manettes() {
     const b = p.buttons.map(b => b.pressed), a = avantPad[p.index] || [];
     const nouveau = n => b[n] && !a[n];
     if (etat === 'jeu') {
-      if (nouveau(9)) pause(); else if ([0,1,2,3,12].some(nouveau)) sauter(i);
+      if (nouveau(9)) pause();
+      else if (nb <= pads.length) { if ([0,1,2,3,12,13,14,15].some(nouveau)) sauter(i); }
+      else {
+        // manette partagée : boutons de droite pour l'un, croix de gauche pour l'autre
+        if ([0,1,2,3,5,7].some(nouveau)) sauter(i);
+        if ([4,6,12,13,14,15].some(nouveau)) sauter(pads.length + i);
+      }
     } else if (etat === 'menu') {
       if (nouveau(14)) nb = Math.max(1, nb-1);
-      if (nouveau(15)) nb = Math.min(4, nb+1);
+      if (nouveau(15)) nb = Math.min(8, nb+1);
       if (nouveau(13)) mode = (mode+1) % 3;
       if (nouveau(9) || nouveau(0)) demarrer();
     } else if (nouveau(9) || nouveau(0)) etat === 'pause' ? pause() : lancerSiPret();
