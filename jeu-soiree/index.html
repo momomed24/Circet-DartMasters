@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Enfants contre Grands</title>
+<meta name="claude:search" content="Un jeu télé sans fin pour la famille, sans manette : les enfants affrontent les grands. Mimes, dessins, quiz, mots interdits, jeux de mémoire et défis s'enchaînent sur un seul écran. Des cartes colorées et un score géant.">
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0;min-height:100%;background:#1b1446;color:#fff;font-family:"Trebuchet MS",system-ui,sans-serif}
+  body{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh;padding:1.5vmin 3vmin;font-size:clamp(16px,2.6vmin,40px)}
+  header{display:flex;justify-content:space-between;align-items:center;gap:1em}
+  .score{border-radius:.6em;padding:.2em 1em;font-size:1.5em;font-weight:bold;border:.15em solid transparent}
+  .score.tour{border-color:#fff}
+  #s0{background:#ff5d73}#s1{background:#3d74e8}
+  main{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:2.5vmin}
+  h1{margin:0;font-size:2.6em;color:#ffc62e}
+  p{margin:0;font-size:1.4em;max-width:30em;line-height:1.35}
+  .gros{font-size:3.6em;font-weight:bold}
+  .emojis{font-size:4em;max-width:8em;line-height:1.3}
+  .grille{display:grid;grid-template-columns:repeat(10,1.5em);font-size:2.2em;line-height:1.5}
+  .rang{display:flex;gap:2vmin;flex-wrap:wrap;justify-content:center}
+  button{font:inherit;font-size:1.3em;font-weight:bold;border:.18em solid transparent;border-radius:.7em;padding:.45em 1.2em;background:#fff;color:#1b1446;cursor:pointer}
+  button:focus-visible{border-color:#ffc62e;outline:.15em solid #ffc62e}
+  button.fort{background:#ffc62e}
+  .choix{background:#32277a;border-radius:.6em;padding:.4em 1em;font-size:1.5em}
+  .choix.bon{background:#2fae57}
+  footer{display:flex;justify-content:center;gap:1em;font-size:.7em}
+  footer button{background:#32277a;color:#fff}
+</style>
+</head>
+<body>
+<header><div class="score" id="s0"></div><div id="manche"></div><div class="score" id="s1"></div></header>
+<main id="ecran"></main>
+<footer><button id="accueil">Menu</button><button id="plein">⛶ Plein écran</button></footer>
+<script>
+"use strict";
+const EQUIPES = ['Les Enfants', 'Les Grands'];
+const liste = t => t.split('|');
+const MOTS = {
+  mime: [
+    liste("un chat|un éléphant|une grenouille|un singe|un pingouin|un kangourou|un serpent|un poisson|une poule|un lion|se brosser les dents|prendre une douche|faire du vélo|jouer au foot|dormir|manger des spaghettis|nager|un robot|un clown|un bébé|conduire une voiture|jouer de la guitare|un papillon|un crabe|faire un gâteau|un pompier|un cowboy|une ballerine|sauter à la corde|se moucher|un escargot|un avion|une sorcière|un dinosaure|pêcher"),
+    liste("faire la vaisselle en chantant|un chirurgien|monter un meuble|un mime coincé dans une boîte|un arbitre fâché|une panne de Wi-Fi|changer une couche|un chef d'orchestre|faire un créneau|un astronaute|repasser une chemise|un funambule|un coiffeur|un réveil difficile|un photographe de mariage|un moustique la nuit|chercher ses clés|un serveur débordé|un DJ|marcher sur des Lego")],
+  dessin: [
+    liste("une maison|un soleil|un chat|une fusée|une pizza|un arbre|un bateau|une fleur|un bonhomme de neige|une voiture|un poisson|un gâteau d'anniversaire|un parapluie|une glace|un château|une araignée|un ballon|une couronne|un escargot|une girafe|un train|une étoile de mer|un sapin de Noël|une banane|des lunettes"),
+    liste("un hélicoptère|une brosse à dents|un volcan|un pirate|une machine à laver|un dentiste|un embouteillage|la tour Eiffel|une licorne|un caméléon|un phare|un aspirateur|un tire-bouchon|une montgolfière|un kangourou|un feu d'artifice|une trottinette|un scaphandrier|un moulin à vent|un épouvantail")],
+  interdit: [
+    liste("Pomme~fruit, arbre|École~maîtresse, classe|Neige~froid, blanc|Chien~aboyer, animal|Lit~dormir, chambre|Plage~sable, mer|Anniversaire~gâteau, bougies|Vache~lait, meuh|Ballon~jouer, rond|Pluie~eau, parapluie|Docteur~malade, soigner|Banane~jaune, singe|Lune~nuit, ciel|Père Noël~cadeaux, rouge|Lion~roi, crinière"),
+    liste("Boulangerie~pain, croissant|Vacances~été, partir|Téléphone~appeler, portable|Mariage~robe, alliance|Cinéma~film, écran|Embouteillage~voiture, route|Réfrigérateur~froid, cuisine|Ascenseur~étage, monter|Volcan~lave, montagne|Bibliothèque~livres, emprunter|Camping~tente, dormir|Pharmacie~médicament, croix|Aéroport~avion, valise|Fromage~lait, souris|Déménagement~cartons, maison")]
+};
+// Quiz : question ; bonne réponse ; deux fausses
+const QUIZ = [
+  liste("Combien de pattes a une araignée ?;8;6;10|Quel animal fait « coâ » ?;La grenouille;Le canard;Le mouton|De quelle couleur obtient-on en mélangeant bleu et jaune ?;Vert;Violet;Orange|Combien de jours y a-t-il dans une semaine ?;7;5;10|Quel est le plus grand animal du monde ?;La baleine bleue;L'éléphant;La girafe|Que fabriquent les abeilles ?;Du miel;Du lait;De la soie|Combien font 6 + 7 ?;13;12;14|Quel fruit sèche pour devenir un pruneau ?;La prune;La cerise;Le raisin|Quelle planète est surnommée la planète rouge ?;Mars;Vénus;Jupiter|Comment s'appelle le petit du cheval ?;Le poulain;Le veau;L'agneau|Combien de côtés a un triangle ?;3;4;5|Dans quel pays se trouve la tour Eiffel ?;La France;L'Italie;L'Espagne|Quel animal porte sa maison sur son dos ?;L'escargot;La fourmi;Le lapin|Que boit un veau ?;Du lait;Du jus;Du miel|Quelle saison vient après l'été ?;L'automne;Le printemps;L'hiver|Combien de doigts y a-t-il sur deux mains ?;10;8;12|Quel oiseau ne vole pas ?;Le manchot;L'aigle;Le pigeon|En quoi se transforme une chenille ?;En papillon;En abeille;En libellule|Quelle est la moitié de 20 ?;10;5;15|Où vit le poisson-clown ?;Dans la mer;Dans le désert;Dans la forêt|Quel animal a une trompe ?;L'éléphant;Le rhinocéros;L'ours|Combien de mois y a-t-il dans une année ?;12;10;24|Qu'est-ce qui tombe des nuages quand il fait très froid ?;La neige;Le sable;Les feuilles|Quel est le cri de l'âne ?;Il brait;Il hennit;Il bêle|Combien de roues a un tricycle ?;3;2;4"),
+  liste("Quelle est la capitale de l'Australie ?;Canberra;Sydney;Melbourne|En quelle année a eu lieu la prise de la Bastille ?;1789;1815;1492|Quel est le symbole chimique de l'or ?;Au;Or;Ag|Qui a peint La Joconde ?;Léonard de Vinci;Michel-Ange;Raphaël|Combien d'os compte environ un adulte ?;206;150;312|Quelle est la capitale du Canada ?;Ottawa;Toronto;Montréal|Qui a écrit Les Misérables ?;Victor Hugo;Émile Zola;Balzac|Quel est le plus long fleuve entièrement en France ?;La Loire;La Seine;Le Rhône|Combien font 17 × 6 ?;102;96;112|Quelle planète est la plus proche du Soleil ?;Mercure;Vénus;Mars|En quelle année l'homme a-t-il marché sur la Lune ?;1969;1959;1975|Quelle est la capitale de la Turquie ?;Ankara;Istanbul;Izmir|Quel gaz les plantes absorbent-elles ?;Le dioxyde de carbone;L'oxygène;L'hélium|Combien de cordes a un violon ?;4;5;6|Quel est le plus petit pays du monde ?;Le Vatican;Monaco;Malte|Dans quel océan se trouve l'île de La Réunion ?;L'océan Indien;L'océan Atlantique;L'océan Pacifique|Qui a composé La Flûte enchantée ?;Mozart;Beethoven;Bach|Combien de joueurs par équipe au volley sur le terrain ?;6;5;7|Quel métal est liquide à température ambiante ?;Le mercure;Le plomb;Le zinc|Quelle est la racine carrée de 144 ?;12;14;11")
+];
+const CATEGORIES = liste("des animaux|des fruits ou légumes|des prénoms|des pays ou des villes|des métiers|des choses dans la cuisine|des choses qu'on trouve à l'école|des vêtements|des choses qui volent|des choses rondes|des sports|des choses qu'on emporte à la plage|des jouets|des choses dans la salle de bain|des choses qui font du bruit|des desserts|des moyens de transport|des choses qu'on trouve dans la forêt");
+const DEFIS = [
+  "Tenir sur un pied, les yeux fermés. L'équipe gagne si un joueur tient 20 secondes.",
+  "Toute l'équipe se range par ordre de taille… sans dire un seul mot !",
+  "Faire rire un joueur de l'autre équipe sans le toucher.",
+  "Garder un ballon (ou une chaussette roulée) en l'air avec 10 touches d'affilée.",
+  "Répéter 3 fois sans se tromper : « Un chasseur sachant chasser sans son chien. »",
+  "Former une lettre géante avec vos corps, choisie par l'autre équipe.",
+  "Rapporter trois objets rouges.",
+  "Chanter une chanson que toute l'équipe connaît, sans s'arrêter pendant 20 secondes.",
+  "Tous immobiles comme des statues : l'autre équipe essaie de vous faire bouger sans toucher.",
+  "Compter jusqu'à 10 à tour de rôle, sans s'organiser. Si deux parlent en même temps, c'est perdu.",
+  "Marcher jusqu'au mur avec un livre sur la tête.",
+  "Imiter tous ensemble une ferme : chaque joueur un animal différent, l'autre équipe les devine tous."
+];
+const IMAGES = [...'🐶🐱🐭🐰🦊🐻🐼🐸🐵🐔🐧🦋🐢🐙🍎🍌🍓🍉🍕🍩🚗🚀⚽🎈🎁🌙⭐🌈🔑🎸👑🧦'].filter(c => c.trim());
+const PAIRES = [['🙂','🙃'],['🐱','🦁'],['🍎','🍅'],['🌕','🌝'],['🐶','🐺'],['⭐','🌟'],['🍊','🍑'],['🐢','🐊']];
+const JEUX = ['mime','quiz','memoire','dessin','bac','intrus','interdit','defi'];
+
+let etat = {score:[0,0], manche:0, pioches:{}};
+try { etat = JSON.parse(localStorage.getItem('soiree')) || etat; } catch(e) {}
+const ecran = document.getElementById('ecran');
+let minuteur = 0, son;
+
+const hasard = n => Math.random()*n | 0;
+function melange(t) { for (let i = t.length-1; i > 0; i--) { const j = hasard(i+1); [t[i], t[j]] = [t[j], t[i]]; } return t; }
+// Pioche sans répétition tant que le paquet n'est pas épuisé
+function pioche(cle, paquet) {
+  let p = etat.pioches[cle];
+  if (!p || !p.length) p = etat.pioches[cle] = melange(paquet.map((_, i) => i));
+  return paquet[p.pop()];
+}
+function sauver() {
+  try { localStorage.setItem('soiree', JSON.stringify(etat)); } catch(e) {}
+  document.getElementById('s0').textContent = EQUIPES[0] + ' : ' + etat.score[0];
+  document.getElementById('s1').textContent = EQUIPES[1] + ' : ' + etat.score[1];
+}
+function el(tag, texte, classe) {
+  const e = document.createElement(tag); e.textContent = texte; if (classe) e.className = classe; return e;
+}
+function rang(...enfants) { const d = el('div', '', 'rang'); d.append(...enfants); return d; }
+function bouton(t, action, fort) { const b = el('button', t, fort ? 'fort' : ''); b.onclick = action; return b; }
+function montrer(...contenu) {
+  clearInterval(minuteur);
+  ecran.replaceChildren(...contenu);
+  const b = ecran.querySelector('button.fort') || ecran.querySelector('button');
+  if (b) b.focus();
+}
+function bip(f, d) {
+  try {
+    son = son || new AudioContext(); son.resume();
+    const o = son.createOscillator(), g = son.createGain();
+    o.frequency.value = f; g.gain.value = .1; o.connect(g).connect(son.destination); o.start(); o.stop(son.currentTime + d);
+  } catch(e) {}
+}
+function chrono(secondes, fin) {
+  const c = el('div', secondes, 'gros');
+  const limite = Date.now() + secondes*1000;
+  setTimeout(() => { minuteur = setInterval(() => {
+    const r = Math.max(0, Math.ceil((limite - Date.now())/1000));
+    if (String(r) !== c.textContent) { c.textContent = r; if (r <= 5) bip(r ? 660 : 220, r ? .1 : .6); }
+    if (!r) { clearInterval(minuteur); if (fin) fin(); }
+  }, 100); });
+  return c;
+}
+
+// On inverse à chaque tour complet pour que les deux équipes jouent toutes les épreuves
+const equipe = () => (etat.manche + (etat.manche / JEUX.length | 0)) % 2;
+function entete() {
+  document.getElementById('manche').textContent = 'Manche ' + (etat.manche + 1);
+  document.getElementById('s0').classList.toggle('tour', equipe() === 0);
+  document.getElementById('s1').classList.toggle('tour', equipe() === 1);
+}
+function marquer(qui, points) {
+  if (qui >= 0) { etat.score[qui] += points; bip(880, .25); }
+  etat.manche++; sauver(); annoncer();
+}
+function resultat(points) {
+  const e = equipe();
+  montrer(el('h1', EQUIPES[e] + ', réussi ?'), rang(
+    bouton('✔ Oui, +' + points, () => marquer(e, points), true),
+    bouton('✘ Raté', () => marquer(-1, 0))));
+}
+function duel(titre, detail) {
+  montrer(el('h1', titre), ...detail, el('p', 'Qui a trouvé en premier ?'), rang(
+    bouton(EQUIPES[0], () => marquer(0, 2)), bouton(EQUIPES[1], () => marquer(1, 2)), bouton('Personne', () => marquer(-1, 0))));
+}
+
+// Manche à carte secrète : les devineurs tournent le dos à la télé
+function secret(titre, regle, carte, interdits, duree) {
+  const e = equipe();
+  montrer(el('h1', titre), el('p', regle),
+    el('p', 'Un joueur des ' + EQUIPES[e].slice(4) + ' regarde la télé. Ses coéquipiers lui font face, DOS à la télé !'),
+    bouton('Voir le mot', () => montrer(
+      el('p', 'Chut ! Mémorise bien :'), el('div', carte, 'gros'),
+      el('p', interdits ? 'Mots interdits : ' + interdits : ''),
+      bouton('Cacher et lancer le chrono', () => montrer(
+        el('h1', 'C\'est parti !'), chrono(duree, () => resultat(3)),
+        bouton('Trouvé !', () => marquer(e, 3), true)), true)), true));
+}
+const MANCHES = {
+  mime() { secret('🎭 Le mime', 'Fais deviner sans parler ni faire de bruit.', pioche('mime'+equipe(), MOTS.mime[equipe()]), '', 60); },
+  dessin() { secret('✏️ Le dessin', 'Prends une feuille et un crayon. Ni lettres ni chiffres !', pioche('dessin'+equipe(), MOTS.dessin[equipe()]), '', 75); },
+  interdit() {
+    const [mot, non] = pioche('interdit'+equipe(), MOTS.interdit[equipe()]).split('~');
+    secret('🤐 Le mot interdit', 'Fais deviner avec des phrases, sans dire les mots interdits.', mot, non, 60);
+  },
+  quiz() {
+    const e = equipe(), [q, ...rep] = pioche('quiz'+e, QUIZ[e]).split(';'), bonne = rep[0];
+    const cartes = melange(rep).map((r, i) => el('div', 'ABC'[i] + '. ' + r, 'choix'));
+    montrer(el('h1', '❓ Quiz pour ' + EQUIPES[e].toLowerCase()), el('p', q), rang(...cartes), chrono(30),
+      bouton('Voir la réponse', () => {
+        for (const c of cartes) if (c.textContent.slice(3) === bonne) c.classList.add('bon');
+        montrer(el('p', q), rang(...cartes), rang(
+          bouton('Bonne réponse, +2', () => marquer(e, 2), true), bouton('Faux', () => marquer(-1, 0))));
+      }, true));
+  },
+  bac() {
+    const e = equipe(), cat = pioche('cat', CATEGORIES), lettre = pioche('lettre', [...'ABCDEFGLMNPRST']);
+    const n = e ? 5 : 3;
+    montrer(el('h1', '⚡ L\'éclair'), el('p', EQUIPES[e] + ' : citez ' + n + ' ' + cat.replace(/^des /, '') + ' avec la lettre…'),
+      bouton('Voir la lettre', () => montrer(el('p', n + ' ' + cat.replace(/^des /, '')), el('div', lettre, 'gros'),
+        chrono(30, () => resultat(2)), bouton('Réussi !', () => marquer(e, 2), true)), true));
+  },
+  memoire() {
+    const lot = melange([...IMAGES]).slice(0, 10), parti = lot[hasard(10)];
+    montrer(el('h1', '🧠 La mémoire (tout le monde joue)'), el('p', 'Retenez ces 10 images. Une va disparaître !'),
+      bouton('Montrer les images', () => montrer(el('div', lot.join(' '), 'emojis'), chrono(12, () =>
+        montrer(el('h1', 'Fermez les yeux…'), bouton('Ouvrez les yeux', () =>
+          montrer(el('p', 'Laquelle a disparu ?'), el('div', melange(lot.filter(x => x !== parti)).join(' '), 'emojis'),
+            bouton('Voir la réponse', () => duel('Il manquait :', [el('div', parti, 'gros')]), true)), true)))), true));
+  },
+  intrus() {
+    const [a, b] = pioche('paire', PAIRES), pos = hasard(60), inverse = hasard(2);
+    montrer(el('h1', '🔎 L\'intrus (tout le monde joue)'), el('p', 'Le premier qui montre l\'image différente marque.'),
+      bouton('Chercher !', () => {
+        const g = el('div', '', 'grille');
+        for (let i = 0; i < 60; i++) g.append(el('span', (i === pos) !== !!inverse ? b : a));
+        montrer(g, bouton('Trouvé !', () => duel('Il était là :', [el('p', 'Ligne ' + ((pos/10|0)+1) + ', colonne ' + (pos%10+1))]), true));
+      }, true));
+  },
+  defi() {
+    const d = pioche('defi', DEFIS);
+    montrer(el('h1', '💪 Le défi'), el('p', EQUIPES[equipe()] + ' : ' + d),
+      bouton('Lancer 60 secondes', () => montrer(el('p', d), chrono(60, () => resultat(2)),
+        bouton('Terminé', () => resultat(2), true)), true));
+  }
+};
+function annoncer() {
+  entete();
+  MANCHES[JEUX[etat.manche % JEUX.length]]();
+}
+function accueil() {
+  entete();
+  const jouer = bouton(etat.manche ? 'Continuer la partie' : 'Jouer', annoncer, true);
+  const zero = bouton('Nouvelle partie', () => { etat = {score:[0,0], manche:0, pioches:etat.pioches}; sauver(); accueil(); });
+  montrer(el('h1', 'Enfants contre Grands'),
+    el('p', 'Mimes, dessins, quiz, mémoire, défis… Une personne tient la souris ou le clavier, tout le monde joue.'),
+    el('p', 'Préparez des feuilles et des crayons.'),
+    etat.manche ? rang(jouer, zero) : rang(jouer));
+}
+document.getElementById('accueil').onclick = accueil;
+document.getElementById('plein').onclick = () => { try { document.documentElement.requestFullscreen().catch(() => {}); } catch(e) {} };
+// Flèches : passer d'un bouton à l'autre (clavier ou télécommande)
+addEventListener('keydown', ev => {
+  const sens = {ArrowRight:1, ArrowDown:1, ArrowLeft:-1, ArrowUp:-1}[ev.key];
+  if (!sens) return;
+  const b = [...document.querySelectorAll('button')], i = b.indexOf(document.activeElement);
+  ev.preventDefault(); b[(i + sens + b.length) % b.length].focus();
+});
+function lancer(d) { if (d.etat) etat = d.etat; sauver(); accueil(); }
+window.claude?.hot?.snapshot(() => ({etat}));
+window.claude?.hot?.ready ? window.claude.hot.ready(lancer) : lancer(window.claude?.hot?.data ?? {});
+</script>
+</body>
+</html>
