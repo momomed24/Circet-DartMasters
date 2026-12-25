@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Le Club des Petits Champions</title>
+<meta name="claude:search" content="Un jeu sans fin pour les enfants, piloté par un adulte depuis son téléphone recopié sur la télé. Statues musicales, 1 2 3 soleil, imiter des animaux, chasse aux couleurs, Jacques a dit et jeu de comptage. Grandes images, voix et étoiles pour chaque enfant.">
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0;background:#2b1d5c;color:#fff;font-family:"Trebuchet MS",system-ui,sans-serif}
+  main{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2.5vmin;padding:3vmin;text-align:center;font-size:clamp(17px,4vmin,40px);transition:background .15s}
+  h1{margin:0;font-size:1.8em;color:#ffd23f;text-shadow:0 2px 6px #000c}
+  p{margin:0;max-width:24em}
+  .geant{font-size:28vmin;line-height:1.15}
+  .foule{font-size:10vmin;max-width:8em;line-height:1.4}
+  .rang{display:flex;flex-wrap:wrap;justify-content:center;gap:2vmin}
+  button{font:inherit;font-weight:bold;border:.2em solid transparent;border-radius:1em;padding:.5em 1em;background:#fff;color:#2b1d5c;cursor:pointer;touch-action:manipulation}
+  button.fort{background:#ffd23f;font-size:1.25em}
+  button.enfant{color:#fff;text-shadow:0 1px 2px #0009}
+  button[aria-pressed="true"]{border-color:#fff;transform:scale(1.08)}
+  input{font:inherit;width:9em;padding:.3em .5em;border-radius:.6em;border:.25em solid;text-align:center}
+  .petit{font-size:.7em;opacity:.85}
+</style>
+</head>
+<body>
+<main id="ecran"></main>
+<script>
+"use strict";
+const COULEURS = ['#ff5d73','#3d8bff','#2fae57','#ff8c2e','#a66bff'];
+let etat = {noms:['','','','',''], etoiles:[0,0,0,0,0], dernier:''};
+try { etat = JSON.parse(localStorage.getItem('champions')) || etat; } catch(e) {}
+const ecran = document.getElementById('ecran');
+let attentes = [], audio;
+
+const hasard = n => Math.random()*n | 0;
+const choisir = t => t[hasard(t.length)];
+function sauver() { try { localStorage.setItem('champions', JSON.stringify(etat)); } catch(e) {} }
+function plusTard(f, ms) { attentes.push(setTimeout(f, ms)); }
+function dire(t) {
+  try { speechSynthesis.cancel(); const v = new SpeechSynthesisUtterance(t); v.lang = 'fr-FR'; speechSynthesis.speak(v); } catch(e) {}
+}
+function note(f, d = .2) {
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume();
+    const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime;
+    o.type = 'triangle'; o.frequency.value = f;
+    g.gain.setValueAtTime(.2, t); g.gain.exponentialRampToValueAtTime(.001, t + d);
+    o.connect(g).connect(audio.destination); o.start(); o.stop(t + d);
+  } catch(e) {}
+}
+function el(tag, t = '', classe = '') { const e = document.createElement(tag); e.textContent = t; e.className = classe; return e; }
+function rang(...c) { const d = el('div', '', 'rang'); d.append(...c); return d; }
+function bouton(t, action, classe = '') { const b = el('button', t, classe); b.onclick = action; return b; }
+function arreter() { attentes.forEach(clearTimeout); attentes = []; ecran.style.background = ''; }
+function montrer(...c) { ecran.replaceChildren(...c); }
+const fini = () => bouton('Terminé ⭐', etoiles, 'fort');
+
+const JEUX = {
+  statues() {
+    const image = el('div', '💃', 'geant'), titre = el('h1', 'Dansez !');
+    montrer(titre, image, el('p', 'Quand la musique s\'arrête : on ne bouge plus !'), fini());
+    dire('Les statues musicales. Dansez ! Quand la musique s\'arrête, plus personne ne bouge.');
+    const gamme = [262,294,330,392,440,523];
+    const tour = () => {
+      const stop = Date.now() + 6000 + hasard(9000);
+      image.textContent = '💃'; titre.textContent = 'Dansez !'; ecran.style.background = '';
+      const air = () => {
+        if (Date.now() < stop) { note(choisir(gamme), .25); plusTard(air, 260); return; }
+        image.textContent = '🗿'; titre.textContent = 'STATUE !'; ecran.style.background = '#b3263e'; dire('Statue !');
+        plusTard(tour, 5000);
+      };
+      air();
+    };
+    plusTard(tour, 5000);
+  },
+  soleil() {
+    const image = el('div', '🌳', 'geant'), titre = el('h1', '1, 2, 3, Soleil');
+    montrer(titre, image, el('p', 'Vert : on avance. Rouge : on se fige. Le premier arrivé près de l\'adulte gagne !'), fini());
+    dire('Un, deux, trois, soleil. Quand c\'est vert, avancez doucement. Quand c\'est rouge, ne bougez plus.');
+    const vert = () => { image.textContent = '🚶'; titre.textContent = 'AVANCEZ'; ecran.style.background = '#1f8a45'; note(523, .3); plusTard(rouge, 1500 + hasard(3500)); };
+    const rouge = () => { image.textContent = '🌞'; titre.textContent = 'SOLEIL !'; ecran.style.background = '#b3263e'; note(196, .4); dire('Soleil !'); plusTard(vert, 2500 + hasard(2000)); };
+    plusTard(vert, 7000);
+  },
+  animal() {
+    const [image, nom] = choisir([['🐘','l\'éléphant'],['🐒','le singe'],['🐸','la grenouille'],['🐧','le pingouin'],['🦁','le lion'],['🐍','le serpent'],['🦘','le kangourou'],['🐔','la poule'],['🐊','le crocodile'],['🦀','le crabe'],['🐌','l\'escargot'],['🦩','le flamant rose'],['🐶','le chien'],['🐱','le chat'],['🦖','le dinosaure'],['🐝','l\'abeille']]);
+    montrer(el('h1', 'Imitez ' + nom + ' !'), el('div', image, 'geant'), el('p', 'Avec les gestes et le bruit.'), fini());
+    dire('Tout le monde imite ' + nom + ' !');
+  },
+  couleur() {
+    const [nom, code] = choisir([['rouge','#d62839'],['bleu','#1d63d8'],['vert','#1f8a45'],['jaune','#b98a00'],['rose','#d6468f'],['blanc','#8d93a8'],['noir','#14121f'],['orange','#d96a0b']]);
+    const c = el('div', '30', 'geant');
+    montrer(el('h1', 'Trouvez du ' + nom.toUpperCase() + ' !'), c, el('p', 'Rapportez un objet de cette couleur.'), fini());
+    ecran.style.background = code; dire('Chasse aux couleurs ! Rapportez un objet ' + nom + ' avant la fin.');
+    let r = 30;
+    const compte = () => { c.textContent = --r; if (r <= 5) note(r ? 660 : 220, r ? .15 : .8); if (r) plusTard(compte, 1000); else dire('Stop !'); };
+    plusTard(compte, 4000);
+  },
+  jacques() {
+    const gestes = [['✋','Levez la main'],['🦶','Sautez sur un pied'],['👃','Touchez votre nez'],['👏','Tapez dans les mains'],['🔄','Tournez sur vous-mêmes'],['🪑','Asseyez-vous'],['🧍','Levez-vous'],['👅','Tirez la langue'],['🤸','Faites un grand saut'],['🤫','Ne faites plus un bruit'],['👂','Touchez vos oreilles'],['🙆','Mettez les mains sur la tête']];
+    let n = 0;
+    const image = el('div', '👂', 'geant'), titre = el('h1', 'Jacques a dit'), suite = bouton('Ordre suivant ▶', ordre, 'fort');
+    function ordre() {
+      if (++n > 8) return etoiles();
+      const [i, g] = choisir(gestes), dit = Math.random() < .65, phrase = dit ? 'Jacques a dit : ' + g.toLowerCase() : g;
+      image.textContent = i; titre.textContent = phrase; dire(phrase);
+    }
+    montrer(titre, image, el('p', 'Obéissez seulement si Jacques l\'a dit !'), suite, bouton('Terminé ⭐', etoiles));
+    dire('Jacques a dit. Obéissez seulement si Jacques l\'a dit.');
+  },
+  compter() {
+    const [a, b] = choisir([['🐟','🐙'],['🍓','🍌'],['⭐','🌙'],['🐞','🐝'],['🎈','🎁']]);
+    const n = 3 + hasard(8), tout = [...Array(n).fill(a), ...Array(3 + hasard(6)).fill(b)].sort(() => Math.random() - .5);
+    const zone = el('div', tout.join(' '), 'foule'), titre = el('h1', 'Combien de ' + a + ' ?');
+    montrer(titre, zone, bouton('Voir la réponse', () => {
+      zone.textContent = n; zone.className = 'geant'; dire('Il y en avait ' + n);
+      montrer(titre, zone, fini());
+    }, 'fort'));
+    dire('Comptez bien ! Combien y en a-t-il ?');
+  }
+};
+
+function jouer() {
+  arreter(); note(523, .1);
+  const cles = Object.keys(JEUX).filter(k => k !== etat.dernier);
+  etat.dernier = choisir(cles); sauver();
+  JEUX[etat.dernier]();
+  ecran.append(bouton('🏠 Menu', accueil, 'petit'));
+}
+const nomDe = i => etat.noms[i] || 'Enfant ' + (i+1);
+function enfant(i, action) {
+  const b = bouton(nomDe(i) + '  ⭐ ' + etat.etoiles[i], () => action(b), 'enfant'); b.style.background = COULEURS[i]; return b;
+}
+function etoiles() {
+  arreter();
+  const choisis = new Set();
+  const boutons = COULEURS.map((_, i) => enfant(i, b => {
+    choisis.has(i) ? choisis.delete(i) : choisis.add(i);
+    b.setAttribute('aria-pressed', choisis.has(i)); note(880, .1);
+  }));
+  boutons.forEach(b => b.setAttribute('aria-pressed', false));
+  montrer(el('h1', 'Qui gagne une étoile ?'), rang(...boutons),
+    bouton('Jeu suivant ▶', () => { choisis.forEach(i => etat.etoiles[i]++); jouer(); }, 'fort'),
+    bouton('Tout le monde ! 🎉', () => { etat.etoiles = etat.etoiles.map(n => n+1); dire('Bravo tout le monde !'); jouer(); }));
+}
+function accueil() {
+  arreter();
+  const champs = COULEURS.map((c, i) => {
+    const s = el('input'); s.value = etat.noms[i]; s.placeholder = 'Prénom ' + (i+1); s.maxLength = 12; s.style.borderColor = c; s.id = 'nom' + i;
+    s.oninput = () => { etat.noms[i] = s.value; sauver(); };
+    return s;
+  });
+  const total = etat.etoiles.reduce((a, b) => a+b, 0);
+  montrer(el('h1', 'Le Club des Petits Champions'), el('p', 'Montez le son, puis écrivez les prénoms.'), rang(...champs),
+    bouton('▶ Jouer', jouer, 'fort'));
+  if (total) ecran.append(rang(...COULEURS.map((_, i) => enfant(i, () => {}))),
+    bouton('Remettre les étoiles à zéro', () => { etat.etoiles = [0,0,0,0,0]; sauver(); accueil(); }, 'petit'));
+}
+function lancer(d) { if (d.etat) etat = d.etat; accueil(); }
+window.claude?.hot?.snapshot(() => ({etat}));
+window.claude?.hot?.ready ? window.claude.hot.ready(lancer) : lancer(window.claude?.hot?.data ?? {});
+</script>
+</body>
+</html>
