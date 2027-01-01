@@ -320,7 +320,7 @@ function ouvrir() {
 function toucher(o, d, p) {
   let mieux = null;
   for (const [h, r, tete] of [[1.69, .2, true], [1.2, .4, false], [.55, .34, false]]) {
-    tmp.set(p.pos.x, p.pos.y + h, p.pos.z).sub(o);
+    tmp.set(p.pos.x, p.pos.y + h * p.taille, p.pos.z).sub(o);
     const t = tmp.dot(d);
     if (t > 0 && tmp.lengthSq() - t * t < r * r && (!mieux || t < mieux.t)) mieux = { t, tete };
   }
@@ -350,7 +350,7 @@ function eliminer(p, auteur) {
 
 // Tir depuis l'origine o dans la direction d
 function tirer(perso, o, d, id, precision) {
-  const a = ARMES[id], depart = tmp.set(perso.pos.x, perso.pos.y + 1.3, perso.pos.z).addScaledVector(d, .9).clone();
+  const a = ARMES[id], depart = tmp.set(perso.pos.x, perso.pos.y + 1.3 * perso.taille, perso.pos.z).addScaledVector(d, .9).clone();
   const vol = perso === joueur ? 1 : Math.max(0, 1 - perso.pos.distanceTo(joueur.pos) / 90) * .7;
   son(id === 'pioche' ? 'choc' : 'tir', vol);
   if (id !== 'pioche') particules.emettre(depart, 0xffb347, 5, { vitesse: 1.2, vie: .09, taille: .35, gravite: 0 });
@@ -441,7 +441,7 @@ function majJoueur(dt) {
   camera.updateProjectionMatrix();
   visee.set(sin * Math.cos(joueur.tangage), Math.sin(joueur.tangage), cos * Math.cos(joueur.tangage));
   droite.crossVectors(visee, HAUT).normalize();
-  const pivot = new THREE.Vector3(joueur.pos.x, joueur.pos.y + 1.9, joueur.pos.z).addScaledVector(droite, controles.viser ? .55 : .75);
+  const pivot = new THREE.Vector3(joueur.pos.x, joueur.pos.y + 1.9 * joueur.taille, joueur.pos.z).addScaledVector(droite, controles.viser ? .55 : .75);
   const recul = visee.clone().negate().setY(-visee.y + .08).normalize();
   const voulu = joueur.chute ? 8 : controles.viser ? 2.2 : 4.6;
   const libre = Math.max(.3, monde.rayon(pivot, recul, voulu).t - .25);
@@ -462,7 +462,7 @@ function majJoueur(dt) {
       joueur.attente = a.cadence;
       // on part du plan du joueur pour ne pas toucher ce qui est derrière lui
       const o = camera.position.clone().addScaledVector(visee, libre);
-      if (id === 'pioche') o.set(joueur.pos.x, joueur.pos.y + 1.2, joueur.pos.z);
+      if (id === 'pioche') o.set(joueur.pos.x, joueur.pos.y + 1.2 * joueur.taille, joueur.pos.z);
       tirer(joueur, o, visee.clone(), id, controles.viser ? .35 : 1);
       if (a.chargeur) { o2.balles--; majInventaire(); }
       if (!a.auto && a.chargeur) controles.tir = false;
@@ -499,8 +499,8 @@ function majBot(b, dt) {
       if (p === b || p.mort || p.chute || p.bus) continue;
       const d = p.pos.distanceTo(b.pos) * (p === b.agresseur ? .5 : 1);
       if (d >= mieux) continue;
-      const o = new THREE.Vector3(b.pos.x, b.pos.y + 1.6, b.pos.z);
-      const dir = new THREE.Vector3(p.pos.x, p.pos.y + 1.2, p.pos.z).sub(o);
+      const o = new THREE.Vector3(b.pos.x, b.pos.y + 1.6 * b.taille, b.pos.z);
+      const dir = new THREE.Vector3(p.pos.x, p.pos.y + 1.2 * p.taille, p.pos.z).sub(o);
       const l = dir.length();
       if (monde.rayon(o, dir.normalize(), l).t >= l - .6) { mieux = d; b.cible = p; }
     }
@@ -524,8 +524,8 @@ function majBot(b, dt) {
     const a = ARMES[b.arme];
     if (b.attente <= 0 && d < a.portee && !b.chute) {
       b.attente = a.cadence * (b.arme === 'fusil' ? 3.5 : 2) + Math.random() * .4;
-      const o = new THREE.Vector3(b.pos.x, b.pos.y + 1.6, b.pos.z);
-      const dir = new THREE.Vector3(c.pos.x, c.pos.y + 1.15, c.pos.z).sub(o).normalize();
+      const o = new THREE.Vector3(b.pos.x, b.pos.y + 1.6 * b.taille, b.pos.z);
+      const dir = new THREE.Vector3(c.pos.x, c.pos.y + 1.15 * c.taille, c.pos.z).sub(o).normalize();
       // imprécision volontaire pour rester battable
       const err = b.arme === 'sniper' ? .035 : .05;
       dir.x += (Math.random() - .5) * err; dir.y += (Math.random() - .5) * err; dir.z += (Math.random() - .5) * err;

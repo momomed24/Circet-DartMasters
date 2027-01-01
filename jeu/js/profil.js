@@ -29,6 +29,7 @@ const neuf = () => ({ niveau: 1, xp: 0, pieces: 0, defis: {}, objets: ['classiqu
 
 export let profil = neuf();
 try { profil = { ...neuf(), ...JSON.parse(localStorage.getItem(CLE) || '{}') }; } catch { /* stockage indisponible */ }
+if (profil.perso === 'Reyen') profil.perso = 'Rayen';
 export function sauver() {
   try { localStorage.setItem(CLE, JSON.stringify(profil)); } catch { /* stockage indisponible */ }
 }

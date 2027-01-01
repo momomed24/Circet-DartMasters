@@ -1,6 +1,7 @@
 // Visages stylisés modélisés en 3D (aucune photo utilisée).
 import * as THREE from 'three';
 import { AMIS } from './amis.js';
+import { matieresHaut } from './vetements.js';
 
 export function teteAmi(def = AMIS[0]) {
   const g = new THREE.Group();
@@ -16,12 +17,34 @@ export function teteAmi(def = AMIS[0]) {
   };
   p(boule, peau, 0, 0, 0, .24, .29, .24);                          // visage
   p(new THREE.CylinderGeometry(.1, .11, .2, 12), peau, 0, -.29, -.02); // cou
+  const oeil = def.yeux || 1, sourcil = def.sourcils || 1;
   for (const c of [-1, 1]) {
     p(boule, peau, c * .242, -.01, -.01, .035, .068, .045);        // oreilles
-    p(boule, blanc, c * .088, .025, .212, .045, .025, .02);
-    p(boule, iris, c * .086, .025, .229, .022, .022, .01);
-    p(boule, blanc, c * .086 + .007, .032, .239, .005);            // reflet
-    p(boule, cheveux, c * .095, .085, .222, .068, .016, .018).rotation.z = -c * .1; // sourcils
+    p(boule, blanc, c * .088, .025, .212, .045 * oeil, .025 * oeil, .02);
+    p(boule, iris, c * .086, .025, .229, .022 * oeil, .022 * oeil, .012);
+    p(boule, blanc, c * .086 + .007, .033, .243, .005);            // reflet
+    p(boule, cheveux, c * .095, .082 + .012 * oeil, .222, .068, .012 * sourcil, .018).rotation.z = -c * (def.barbe ? .17 : .08);
+    if (def.anneaux) p(new THREE.TorusGeometry(.022, .005, 6, 14), std(0xe8c25a, .25), c * .265, -.085, -.01).rotation.y = Math.PI / 2;
+  }
+  if (def.barbe) {
+    const poil = std(def.barbe, .95);
+    const zone = (phi, long, theta, ecart = 1.035) =>
+      p(new THREE.SphereGeometry(1, 20, 10, phi, long, theta, Math.PI - theta), poil, 0, 0, 0, .24 * ecart, .29 * ecart, .24 * ecart);
+    zone(0, Math.PI, Math.PI * .7);
+    for (const debut of [0, Math.PI * .78]) zone(debut, Math.PI * .22, Math.PI * .52, 1.025);
+    for (const c of [-1, 1]) p(boule, poil, c * .045, -.112, .228, .058, .022, .025).rotation.z = -c * .25;
+    if (def.barbeLongue) p(boule, poil, 0, -.255, .12, .13, .075, .1);
+  }
+  if (def.dents) p(boule, blanc, 0, -.132, .218, .056, .02, .016);
+  if (def.lunettes) {
+    const monture = std(0x101010, .3), barre = (x, y, l, h, z = .262, q = .012) => p(new THREE.BoxGeometry(l, h, q), monture, x, y, z);
+    for (const c of [-1, 1]) {
+      for (const dy of [.062, -.058]) barre(c * .095, .02 + dy, .15, .016);
+      for (const dx of [-.07, .07]) barre(c * .095 + dx, .022, .016, .13);
+      barre(c * .21, .05, .08, .012);
+      barre(c * .25, .05, .012, .012, .14, .25);
+    }
+    barre(0, .06, .04, .012);
   }
   p(boule, peau, 0, -.025, .235, .026, .07, .03);                  // arête du nez
   p(boule, peau, 0, -.07, .243, .048, .032, .036);
@@ -45,19 +68,32 @@ export function teteAmi(def = AMIS[0]) {
     }
   };
   if (def.coupe === 'meche') { calotte(.296); masse(70, .17, .25, .045, .11); }
-  else if (def.coupe === 'court') { calotte(.31, .48); masse(26, .14, .265, .035, .04); }
-  else if (def.coupe === 'boucles') { calotte(.3, .48); masse(90, .21, .21, .04, .1); }
-  else if (def.coupe === 'rase') calotte(.295, .44);
-  else {
-    calotte(.31, .52);
-    if (def.coupe === 'long') {
-      p(boule, cheveux, 0, -.12, -.13, .25, .36, .14);
-      for (const c of [-1, 1]) p(boule, cheveux, c * .22, -.09, -.02, .07, .3, .11);
-    } else {
-      p(boule, cheveux, 0, .12, -.25, .1, .1, .09);
-      p(boule, cheveux, 0, -.1, -.3, .085, .27, .08).rotation.x = .25;
+  else if (def.coupe === 'court') {   // cheveux courts et lisses
+    calotte(.315, .47);
+    p(boule, cheveux, 0, .215, .02, .215, .1, .2);
+  }
+  else if (def.coupe === 'bebe') { calotte(.3, .44); masse(16, .12, .262, .03, .03); }
+  else if (def.coupe === 'chignon') {
+    calotte(.302, .43);
+    p(boule, cheveux, 0, .13, -.27, .105, .095, .095);
+    if (def.meches) for (let i = 0; i < 9; i++)
+      p(boule, cheveux, -.23 - r() * .07, .08 - i * .028, -.07 - r() * .08, .03, .07, .035).rotation.z = (r() - .5) * 1.4;
+  } else if (def.coupe === 'carre') {
+    calotte(.315, .45);
+    for (const c of [-1, 1]) p(boule, cheveux, c * .225, -.05, -.02, .075, .24, .15);
+    p(boule, cheveux, 0, -.04, -.14, .255, .26, .14);
+    p(boule, cheveux, -.07, .21, .15, .16, .07, .09).rotation.z = .35;   // mèche sur le côté
+  } else {  // attaché, avec deux mèches devant
+    calotte(.31, .5);
+    p(boule, cheveux, 0, .02, -.27, .095, .1, .09);
+    p(boule, cheveux, 0, -.19, -.28, .075, .22, .07).rotation.x = .2;
+    for (const c of [-1, 1]) {
+      p(boule, cheveux, c * .11, .195, .155, .13, .055, .08).rotation.z = -c * .5;
+      p(boule, cheveux, c * .232, .02, .07, .028, .17, .045).rotation.z = c * .06;
     }
   }
+  if (def.frange) for (let i = -5; i <= 5; i++)
+    p(boule, cheveux, i * .033, .2 - Math.abs(i) * .004 + r() * .008, .182 - i * i * .0034, .024, def.coupe === 'court' ? .052 : .04, .022).rotation.z = i * .03 + (r() - .5) * .25;
   return g;
 }
 
@@ -70,8 +106,9 @@ export function portraitAmi(def, haut = def.haut, taille = 256) {
   const soleil = new THREE.DirectionalLight(0xfff0dd, 2);
   soleil.position.set(1, 1.5, 2);
   scene.add(soleil, new THREE.HemisphereLight(0xdde8ff, 0x55443a, 1.3), teteAmi(def));
-  const buste = new THREE.Mesh(new THREE.CapsuleGeometry(.24, .2, 6, 24), new THREE.MeshStandardMaterial({ color: haut, roughness: .9 }));
+  const buste = new THREE.Mesh(new THREE.CapsuleGeometry(.24, .2, 6, 24), haut === def.haut ? matieresHaut(def, null).haut : new THREE.MeshStandardMaterial({ color: haut, roughness: .9 }));
   buste.position.y = -.62; buste.scale.set(1.25, 1, .8);
+  buste.rotation.y = Math.PI;
   scene.add(buste);
   const camera = new THREE.PerspectiveCamera(30, 1, .1, 10);
   camera.position.set(0, .02, 2);

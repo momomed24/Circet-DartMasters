@@ -4,6 +4,7 @@ import { profil, tenue, pioche } from './profil.js';
 import { teteAmi } from './malek.js';
 import { ami } from './amis.js';
 import { creerCorps, animer, fusionner } from './corps.js';
+import { matieresHaut } from './vetements.js';
 
 export const ARMES = {
   pistolet: { nom: 'Pistolet', icone: '🔫', degats: 24, cadence: .3, portee: 70, disp: .014, plombs: 1, chargeur: 12, recharge: 1.2, couleur: 0x9aa4b5 },
@@ -102,12 +103,15 @@ export class Perso {
     };
     if (t?.lumineux) { materiaux.detail.emissive.set(t.detail); materiaux.detail.emissiveIntensity = 2.5; }
     if (t?.metal) { materiaux.haut.metalness = t.metal; materiaux.haut.roughness = .28; }
+    if (t && t === def) Object.assign(materiaux, matieresHaut(def, peau));
     const tete = def ? teteAmi(def) : teteBot(peau, std(hasard([0x17100c, 0x4a2c16, 0x8a5a2b, 0xc9a45c]), .9));
-    tete.scale.setScalar(.6);
+    tete.scale.setScalar(.6 * (def?.tete || 1));
+    this.taille = def?.taille || 1;
     fusionner(tete);
     this.corps = creerCorps(materiaux, tete);
     const g = this.objet = this.corps.racine;
-    if (def?.fille) g.scale.set(.93, .97, .93);
+    g.scale.setScalar(this.taille);
+    if (def?.fille) { g.scale.x *= .93; g.scale.z *= .93; }
     this.main = this.corps.prise;
     this.aile = new THREE.Mesh(G.aile, new THREE.MeshPhysicalMaterial({ color: couleur, side: THREE.DoubleSide, clearcoat: 1, roughness: .25 }));
     this.aile.position.y = 2.75;
@@ -154,7 +158,7 @@ export class Perso {
     const vx = (this.pos.x - ax) / (dt || 1), vz = (this.pos.z - az) / (dt || 1), v = Math.hypot(vx, vz);
     const sin = Math.sin(this.cap), cos = Math.cos(this.cap);
     animer(this.corps, dt, {
-      vit: v, auSol: this.auSol, chute: this.chute, libre: this.libre, arme: this.arme, tangage: this.tangage,
+      vit: v / this.taille, auSol: this.auSol, chute: this.chute, libre: this.libre, arme: this.arme, tangage: this.tangage,
       avant: v ? (vx * sin + vz * cos) / v : 1, cote: v ? (vx * cos - vz * sin) / v : 0,
       coup: this.arme === 'pioche' ? THREE.MathUtils.clamp(this.attente / .45, 0, 1) : 0
     });

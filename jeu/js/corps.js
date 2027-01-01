@@ -59,10 +59,11 @@ export function creerCorps(m, tete) {
   const hanches = os(racine, 0, BASSIN, 0);
   maillage(hanches, G.bassin, m.pantalon, 0, 0, 0, 1, 1, .72);
   const buste = os(hanches, 0, .04, 0);
-  maillage(buste, G.torse, m.haut, 0, 0, 0, 1, 1, .66);
+  // retourné pour que le milieu du motif soit devant
+  maillage(buste, G.torse, m.haut, 0, 0, 0, 1, 1, .66).rotation.y = Math.PI;
   maillage(buste, G.col, m.detail, 0, .55, .005);
   maillage(buste, G.cou, m.peau, 0, .6, 0);
-  for (const c of [-1, 1]) maillage(buste, G.boule, m.haut, c * .185, .44, 0, .085, .08, .075);
+  for (const c of [-1, 1]) maillage(buste, G.boule, m.manche || m.haut, c * .185, .44, 0, .085, .08, .075);
   const cou = os(buste, 0, .755, .01);
   cou.add(tete);
 
@@ -74,9 +75,9 @@ export function creerCorps(m, tete) {
     maillage(pied, G.boule, m.chaussure, 0, -.025, .055, .068, .055, .14);
     maillage(pied, G.boule, m.detail, 0, -.062, .055, .072, .022, .145);
     const epaule = os(buste, c * .225, .44, 0), coude = os(epaule, 0, -BRAS, 0), main = os(coude, 0, -AVANT, 0);
-    maillage(epaule, G.bras, m.haut);
-    maillage(coude, G.boule, m.haut, 0, 0, 0, .045);
-    maillage(coude, G.avant, m.peau);
+    maillage(epaule, G.bras, m.manche || m.haut);
+    maillage(coude, G.boule, m.manche || m.haut, 0, 0, 0, .045);
+    maillage(coude, G.avant, m.avant || m.peau);
     maillage(main, G.boule, m.peau, 0, -.05, 0, .034, .062, .045);
     maillage(main, G.boule, m.peau, -c * .022, -.04, .032, .016, .036, .018);
     [cuisse, tibia, pied, epaule, coude, main].forEach(fusionner);

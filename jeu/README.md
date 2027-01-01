@@ -1,7 +1,7 @@
 # Dernier Cercle
 
 Jeu original de type battle royale, jouable dans le navigateur (mobile et ordinateur) contre des bots.
-Personnages : Malek, Jennah, Reyen, Jassim, Sajeed, Hilal, Mjido, Mohammed, Sandy.
+Personnages : Malek, Jennah, Mjido, Mohammed, Sandy, Rayen, Jassim, Sajeed, Hilal.
 
 Coffres : une arme et deux soins. Inventaire de 5 cases. Constructions modifiables (fenêtre, porte, muret, trappe, rotation) ou destructibles.
 
