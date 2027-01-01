@@ -158,7 +158,7 @@ function ouvrir() {
 // Distance d'impact d'un rayon sur un personnage (corps et tête)
 function toucher(o, d, p) {
   let mieux = null;
-  for (const [h, r, tete] of [[1.85, .3, true], [1.25, .48, false], [.6, .4, false]]) {
+  for (const [h, r, tete] of [[1.69, .2, true], [1.2, .4, false], [.55, .34, false]]) {
     tmp.set(p.pos.x, p.pos.y + h, p.pos.z).sub(o);
     const t = tmp.dot(d);
     if (t > 0 && tmp.lengthSq() - t * t < r * r && (!mieux || t < mieux.t)) mieux = { t, tete };
@@ -436,6 +436,7 @@ function boucle(t) {
     tmp.set(joueur.pos.x + (Math.random() - .5) * 30, joueur.pos.y + Math.random() * 5, joueur.pos.z + (Math.random() - .5) * 30);
     particules.emettre(tmp, 0xffdf90, 1, { vitesse: .35, vie: 3.5, taille: .07, gravite: 0 });
   }
+  for (const p of persos) if (p !== joueur) p.objet.visible = p.pos.distanceToSquared(camera.position) < (p.chute ? 160 : 90) ** 2;
   majHUD(dt);
   renderer.render(scene, camera);
 }

@@ -1,6 +1,7 @@
 // Personnages (joueur et bots), armes.
 import * as THREE from 'three';
 import { teteMalek } from './malek.js';
+import { creerCorps, animer, fusionner } from './corps.js';
 
 export const ARMES = {
   pioche: { nom: 'Pioche', icone: '⛏️', degats: 20, cadence: .45, portee: 3.2, disp: 0, plombs: 1, chargeur: 0 },
@@ -10,10 +11,8 @@ export const ARMES = {
 };
 
 const G = {
-  torse: new THREE.CapsuleGeometry(.34, .45, 4, 12),
-  tete: new THREE.SphereGeometry(.26, 18, 14),
-  membre: new THREE.CapsuleGeometry(.12, .55, 3, 8).translate(0, -.38, 0),
-  visiere: new THREE.BoxGeometry(.34, .1, .08),
+  boule: new THREE.SphereGeometry(1, 16, 12),
+  calotte: new THREE.SphereGeometry(1, 16, 8, 0, Math.PI * 2, 0, Math.PI * .5),
   canon: new THREE.BoxGeometry(.11, .16, .9),
   crosse: new THREE.BoxGeometry(.1, .24, .28),
   lueur: new THREE.BoxGeometry(.13, .03, .5),
@@ -47,6 +46,21 @@ export function matsArmes(bois, tex) {
   return { vernis, neon, metal, bois };
 }
 
+// Tête des adversaires
+function teteBot(peau, cheveux) {
+  const g = new THREE.Group();
+  const yeux = new THREE.MeshStandardMaterial({ color: 0x1c120c, roughness: .2 });
+  const p = (geo, mat, x, y, z, sx, sy = sx, sz = sx) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); g.add(m); return m; };
+  p(G.boule, peau, 0, 0, 0, .23, .28, .24);
+  p(G.boule, peau, 0, -.05, .23, .035, .055, .04);
+  for (const c of [-1, 1]) {
+    p(G.boule, yeux, c * .085, .03, .22, .026);
+    p(G.boule, peau, c * .23, 0, 0, .03, .065, .045);
+  }
+  p(G.calotte, cheveux, 0, .03, -.025, .25, .29, .265).rotation.x = -.3;
+  return g;
+}
+
 export class Perso {
   constructor(scene, mats, couleur, nom) {
     this.nom = nom;
@@ -55,40 +69,38 @@ export class Perso {
     this.vy = 0; this.cap = 0; this.tangage = 0;
     this.vie = 100; this.bouclier = 0; this.mort = false;
     this.auSol = false; this.chute = true;
-    this.attente = 0; this.marche = 0; this.elims = 0;
+    this.attente = 0; this.elims = 0;
 
-    const armure = new THREE.MeshPhysicalMaterial({ color: couleur, roughness: .42, metalness: .25, clearcoat: .7, clearcoatRoughness: .15 });
-    const tissu = new THREE.MeshStandardMaterial({ color: 0x2b3042, roughness: .9 });
-    const peau = new THREE.MeshStandardMaterial({ color: 0xe0ac82, roughness: .65 });
-    const visiere = new THREE.MeshStandardMaterial({ color: 0x001018, emissive: 0x33e0ff, emissiveIntensity: 2.5 });
-    const g = this.objet = new THREE.Group();
-    const p = (geo, mat, x, y, z, parent = g) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; parent.add(m); return m; };
     const heros = nom === 'Malek';
-    p(G.torse, heros ? tissu : armure, 0, 1.15, 0);
-    if (heros) {
-      tissu.color.set(0x14161c);
-      const tete = teteMalek();
-      tete.position.y = 1.8;
-      g.add(tete);
-      p(G.lueur, new THREE.MeshStandardMaterial({ color: 0, emissive: couleur, emissiveIntensity: 2 }), 0, 1.2, -.34).scale.set(2.2, 4, .4);
-    } else {
-      p(G.tete, peau, 0, 1.78, 0);
-      p(G.tete, armure, 0, 1.86, -.04).scale.set(1.1, .8, 1.1);
-      p(G.visiere, visiere, 0, 1.8, .23);
-    }
-    this.jambes = [-.18, .18].map(x => p(G.membre, tissu, x, .8, 0));
-    this.bras = [-.45, .45].map(x => p(G.membre, armure, x, 1.42, 0));
-    this.main = new THREE.Group();
-    this.main.position.set(-.34, 1.18, .25);
-    g.add(this.main);
-    this.aile = p(G.aile, new THREE.MeshPhysicalMaterial({ color: couleur, side: THREE.DoubleSide, clearcoat: 1, roughness: .25 }), 0, 2.9, 0);
+    const std = (color, roughness = .8) => new THREE.MeshStandardMaterial({ color, roughness });
+    const hasard = liste => liste[Math.floor(Math.random() * liste.length)];
+    const peau = std(heros ? 0xd9a583 : hasard([0xf0c6a0, 0xd9a583, 0xa9714b, 0x6e4630]), .62);
+    const materiaux = {
+      peau,
+      haut: std(heros ? 0x16181f : couleur, .85),
+      pantalon: std(heros ? 0x27344f : hasard([0x2b3042, 0x4a4436, 0x3d4a3a, 0x222222])),
+      chaussure: std(heros ? 0xe8e8e8 : 0x2a211c, .5),
+      detail: std(heros ? 0xffb800 : 0x111111, .6)
+    };
+    const tete = heros ? teteMalek() : teteBot(peau, std(hasard([0x17100c, 0x4a2c16, 0x8a5a2b, 0xc9a45c]), .9));
+    tete.scale.setScalar(.6);
+    fusionner(tete);
+    this.corps = creerCorps(materiaux, tete);
+    const g = this.objet = this.corps.racine;
+    this.main = this.corps.prise;
+    this.aile = new THREE.Mesh(G.aile, new THREE.MeshPhysicalMaterial({ color: couleur, side: THREE.DoubleSide, clearcoat: 1, roughness: .25 }));
+    this.aile.position.y = 2.75;
+    this.aile.castShadow = true;
+    g.add(this.aile);
     scene.add(g);
   }
 
   equiper(id) {
     this.arme = id;
     this.main.clear();
-    this.main.add(modeleArme(id, this.mats));
+    const arme = modeleArme(id, this.mats);
+    if (id === 'pioche') arme.scale.setScalar(.65);
+    this.main.add(arme);
   }
 
   blesser(d, tempete = false) {
@@ -102,6 +114,7 @@ export class Perso {
 
   // dx, dz : vitesse horizontale voulue
   bouger(monde, dt, dx, dz) {
+    const ax = this.pos.x, az = this.pos.z;
     this.pos.x += dx * dt; this.pos.z += dz * dt;
     const limite = 158;
     this.pos.x = THREE.MathUtils.clamp(this.pos.x, -limite, limite);
@@ -116,14 +129,14 @@ export class Perso {
       this.pos.y = sol; this.vy = 0; this.auSol = true; this.chute = false;
     } else this.auSol = false;
 
-    const v = Math.hypot(dx, dz);
-    this.marche += dt * v * 1.8;
-    const balance = this.auSol ? Math.sin(this.marche) * Math.min(v / 6, 1) * .9 : .5;
-    this.jambes[0].rotation.x = balance; this.jambes[1].rotation.x = -balance;
-    const coup = this.arme === 'pioche' ? Math.max(0, this.attente) * 3 : 0;
-    this.bras[0].rotation.x = -1.25 + this.tangage * -.6 + coup;
-    this.bras[1].rotation.x = this.chute ? -2.9 : -1.1 + this.tangage * -.6;
-    this.main.rotation.x = -this.tangage + coup;
+    // l'animation suit le déplacement réel : pas de jambes qui pédalent contre un mur
+    const vx = (this.pos.x - ax) / (dt || 1), vz = (this.pos.z - az) / (dt || 1), v = Math.hypot(vx, vz);
+    const sin = Math.sin(this.cap), cos = Math.cos(this.cap);
+    animer(this.corps, dt, {
+      vit: v, auSol: this.auSol, chute: this.chute, arme: this.arme, tangage: this.tangage,
+      avant: v ? (vx * sin + vz * cos) / v : 1, cote: v ? (vx * cos - vz * sin) / v : 0,
+      coup: this.arme === 'pioche' ? THREE.MathUtils.clamp(this.attente / .45, 0, 1) : 0
+    });
     this.aile.visible = this.chute;
     this.objet.position.copy(this.pos);
     this.objet.rotation.y = this.cap;
