@@ -8,6 +8,8 @@ import { Construction, COUT } from './construction.js';
 import { creerControles } from './controles.js';
 import { activerSon, son } from './audio.js';
 import { portraitMalek } from './malek.js';
+import { progresser, gagnerXp, profil, tenue } from './profil.js';
+import { initEcrans, majProfil } from './boutique.js';
 
 const $ = id => document.getElementById(id);
 const QUALITES = {
@@ -86,6 +88,7 @@ function nouvellePartie() {
     persos.push(b);
   }
   $('fil').textContent = '';
+  piecesPartie = 0;
   dire('Appuie sur SAUTER quand tu veux quitter le bus', bus.duree);
   interfaceVol();
   majInventaire();
@@ -108,6 +111,16 @@ function sauter(p) {
     dire('Vise où tu veux et avance avec le joystick', 4);
     interfaceVol();
   }
+}
+
+let piecesPartie = 0;
+// avance un défi et annonce la récompense
+function defi(id, n = 1) {
+  const r = progresser(id, n);
+  if (!r) return;
+  piecesPartie += r.prix;
+  annoncer(`✅ ${r.texte} : +${r.prix} 🪙`);
+  son('butin');
 }
 
 function dire(texte, duree = 2) { $('message').textContent = texte; message.t = duree; }
@@ -150,7 +163,7 @@ function action(nom, arg) {
   } else if (nom === 'appui' && bati) {
     if (ressources < COUT) return dire('Pas assez de matériaux : utilise la pioche');
     const p = construction.poser(bati, joueur);
-    if (p) { ressources -= COUT; son('bati'); particules.emettre(p.mesh.position, 0x66aaff, 24, { vitesse: 3, gravite: 2 }); }
+    if (p) { ressources -= COUT; defi('constructions'); son('bati'); particules.emettre(p.mesh.position, 0x66aaff, 24, { vitesse: 3, gravite: 2 }); }
   } else if (nom === 'recharge') lancerRecharge();
   else if (nom === 'ouvrir') ouvrir();
   else if (nom === 'soin') {
@@ -171,6 +184,7 @@ function ouvrir() {
   const c = coffreProche();
   if (!c) return;
   c.ouvert = true;
+  defi('coffres');
   scene.remove(c.objet);
   const manquantes = ['fusil', 'pompe', 'sniper'].filter(k => !inventaire[k]);
   const id = manquantes.length ? manquantes[Math.floor(Math.random() * manquantes.length)] : null;
@@ -211,7 +225,7 @@ function eliminer(p, auteur) {
   if (auteur) {
     auteur.elims++;
     annoncer(`${auteur.nom} ➤ ${p.nom}`);
-    if (auteur === joueur) { ressources += 30; if (ids().length === 1) dire('Élimination !'); }
+    if (auteur === joueur) { defi('elims'); ressources += 30; if (ids().length === 1) dire('Élimination !'); }
   } else annoncer(`${p.nom} a été emporté`);
   const vivants = persos.filter(x => !x.mort);
   if (p === joueur) finir(false, vivants.length + 1);
@@ -252,7 +266,11 @@ function tirer(perso, o, d, id, precision) {
       if (obj?.piece) construction.abimer(obj.piece, a.degats);
       else if (obj?.type) {
         obj.pv -= a.degats;
-        if (perso === joueur && id === 'pioche') ressources += obj.type === 'bois' ? 12 : 10;
+        if (perso === joueur && id === 'pioche') {
+          const gain = obj.type === 'bois' ? 12 : 10;
+          ressources += gain;
+          defi('materiaux', gain);
+        }
         if (obj.pv <= 0) {
           monde.retirerCylindre(obj);
           particules.emettre(impact, obj.type === 'bois' ? 0x77aa44 : 0x999999, 60, { vitesse: 5, vie: 1 });
@@ -534,7 +552,14 @@ function finir(victoire, place) {
   partie = false;
   controles.tir = false;
   document.exitPointerLock?.();
-  $('resultat').textContent = (victoire ? '🏆 VICTOIRE ! Tu es le dernier debout.' : `Éliminé — ${place}ᵉ place.`) + ` Éliminations : ${joueur.elims}`;
+  defi('parties');
+  if (place <= 10) defi('top10');
+  if (victoire) defi('victoires');
+  // l'expérience vient surtout des victoires, avec un petit bonus par élimination
+  const xp = (victoire ? 500 : 0) + joueur.elims * 30;
+  const monte = gagnerXp(xp);
+  $('resultat').textContent = (victoire ? '🏆 VICTOIRE !' : `Éliminé — ${place}ᵉ place.`) + ` Éliminations : ${joueur.elims} • +${xp} XP • +${piecesPartie} 🪙` + (monte ? ` • NIVEAU ${profil.niveau} !` : '');
+  majProfil();
   $('jouer').textContent = 'REJOUER';
   $('hud').hidden = true;
   $('menu').hidden = false;
@@ -562,6 +587,8 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && par
 const memo = sessionStorage.getItem('qualite');
 if (memo) $('qualite').value = memo;
 requestAnimationFrame(boucle);
-$('portrait').src = portraitMalek();
+const majPortrait = () => { $('portrait').src = portraitMalek(256, tenue().haut); };
+majPortrait();
+initEcrans(majPortrait);
 // accès pour les tests automatiques
 window.jeu = { get etat() { return { partie, joueur, persos, monde, zone, inventaire, ressources, renderer, bus }; }, avancer, action };

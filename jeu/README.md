@@ -3,6 +3,8 @@
 Jeu original de type battle royale, jouable dans le navigateur (mobile et ordinateur) contre des bots.
 Héros : Malek.
 
+Progression sauvegardée sur l'appareil : niveaux (XP), défis qui rapportent des pièces, boutique de tenues et de pioches. Aucun argent réel.
+
 La partie commence dans un bus volant : saute quand tu veux, pilote ta chute, ouvre le planeur. Île de 640 m, 9 lieux, jusqu'à 49 bots. Toucher la mini-carte l'agrandit.
 
 ## Lancer

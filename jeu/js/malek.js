@@ -43,7 +43,7 @@ export function teteMalek() {
 }
 
 // Portrait pour le menu, rendu une seule fois avec un moteur temporaire
-export function portraitMalek(taille = 256) {
+export function portraitMalek(taille = 256, haut = 0x14161c) {
   const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
   renderer.setSize(taille, taille, false);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -51,7 +51,7 @@ export function portraitMalek(taille = 256) {
   const soleil = new THREE.DirectionalLight(0xfff0dd, 2);
   soleil.position.set(1, 1.5, 2);
   scene.add(soleil, new THREE.HemisphereLight(0xdde8ff, 0x55443a, 1.3), teteMalek());
-  const buste = new THREE.Mesh(new THREE.CapsuleGeometry(.24, .2, 6, 24), new THREE.MeshStandardMaterial({ color: 0x14161c, roughness: .9 }));
+  const buste = new THREE.Mesh(new THREE.CapsuleGeometry(.24, .2, 6, 24), new THREE.MeshStandardMaterial({ color: haut, roughness: .9 }));
   buste.position.y = -.62; buste.scale.set(1.25, 1, .8);
   scene.add(buste);
   const camera = new THREE.PerspectiveCamera(30, 1, .1, 10);

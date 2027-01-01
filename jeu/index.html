@@ -46,6 +46,8 @@
   <h1>DERNIER<br><em>CERCLE</em></h1>
   <figure><img id="portrait" alt="Avatar de Malek"><figcaption>MALEK</figcaption></figure>
   <p id="resultat">Malek saute du bus volant, équipe-toi, construis et sois le dernier debout.</p>
+  <div id="profil"><b>NIV. <span id="niveau">1</span></b><div><progress id="xp"></progress><small id="texteXp"></small></div><b>🪙 <span id="pieces">0</span></b></div>
+  <div class="rangee"><button id="ouvrirBoutique">🛒 Boutique</button><button id="ouvrirDefis">🎯 Défis</button></div>
   <label>Graphismes
     <select id="qualite">
       <option value="bas">Fluide</option>
@@ -60,6 +62,17 @@
   <button id="reprendre" hidden>REPRENDRE</button>
   <small>Tactile : joystick à gauche, glisser à droite pour viser.<br>
   Clavier : ZQSD, Espace, clic, clic droit, R, E, H, 1-4, C/V/B pour construire.</small>
+</section>
+<section id="boutique" class="ecran page" hidden>
+  <header><button class="retour">← Retour</button><h2>Boutique</h2><b>🪙 <span id="solde"></span></b></header>
+  <p id="avis"></p>
+  <h3>Tenues</h3><div id="tenues" class="grille"></div>
+  <h3>Pioches</h3><div id="pioches" class="grille"></div>
+</section>
+<section id="defis" class="ecran page" hidden>
+  <header><button class="retour">← Retour</button><h2>Défis</h2><span></span></header>
+  <p>Chaque défi réussi donne des pièces, puis revient en plus difficile.<br>L'expérience se gagne avec les victoires (+500) et les éliminations (+30).</p>
+  <ul id="listeDefis"></ul>
 </section>
 <script type="module" src="js/main.js"></script>
 </body>

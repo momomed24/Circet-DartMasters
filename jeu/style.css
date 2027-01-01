@@ -47,8 +47,24 @@ small{opacity:.7}
 @media (orientation:portrait){#barres{bottom:auto;top:52px;left:auto;right:8px;transform:none;width:45vw}#fil{top:110px}#armes{bottom:auto;top:110px;left:8px;transform:none}#bSoin{left:12px;bottom:32%}#message{top:32%}}
 figure{display:flex;flex-direction:column;align-items:center;font-weight:900;letter-spacing:3px}
 #portrait{width:min(26vh,180px);height:min(26vh,180px);border-radius:50%;border:3px solid #ffd23f;background:radial-gradient(#5b7db8,#1a2a47)}
-@media (max-height:500px){.ecran{gap:5px}.ecran>p,.ecran>label,.ecran>h1{max-width:58vw}figure{position:absolute;left:3%;top:50%;transform:translateY(-50%)}#portrait{width:34vh;height:34vh}small{display:none}}
+@media (max-height:500px){.ecran{gap:5px}.ecran>p,.ecran>label,.ecran>h1{max-width:58vw}figure{position:absolute;left:3%;top:50%;transform:translateY(-50%)}#portrait{width:34vh;height:34vh}#menu>small{display:none}}
 #carte{pointer-events:auto;z-index:2}
 #carte.grande{top:50%;left:50%;transform:translate(-50%,-50%);width:min(92vh,92vw);height:min(92vh,92vw)}
 #bSauter{position:absolute;pointer-events:auto;right:max(20px,env(safe-area-inset-right));top:50%;padding:18px 30px;font-size:22px;font-weight:900;border:0;border-radius:16px;background:#ffd23f;color:#14213d}
 .vol #bTir,.vol #bTir2,.vol #bSaut,.vol #bViser,.vol #bRecharge,.vol #bSoin,.vol .bati,.vol #armes,.vol #viseur{display:none}
+#profil{display:flex;align-items:center;gap:12px;background:#0008;padding:6px 14px;border-radius:12px}
+#profil div{display:flex;flex-direction:column;align-items:center;line-height:1.1}
+progress{width:150px;height:8px;accent-color:#ffd23f}
+.rangee{display:flex;gap:10px}
+.rangee button,.retour{padding:8px 18px;border-radius:10px;border:2px solid #fff5;background:#ffffff1a;color:#fff;font-size:16px;font-weight:800}
+.page{justify-content:flex-start;background:#0b1626;z-index:5}
+.page header{width:min(760px,100%);display:flex;justify-content:space-between;align-items:center}
+.grille{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;max-width:760px}
+.objet{width:118px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px;border-radius:12px;border:2px solid #fff3;background:linear-gradient(#33507f,#182744);color:#fff;font-size:13px}
+.objet img{width:84px;height:100px;object-fit:contain}
+.objet.equipe{border-color:#ffd23f;box-shadow:0 0 12px #ffd23f88}
+#avis{color:#ffb36b;min-height:18px}
+#listeDefis{list-style:none;width:min(560px,100%);display:flex;flex-direction:column;gap:6px;text-align:left}
+#listeDefis li{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#ffffff14;padding:8px 12px;border-radius:10px}
+#listeDefis progress{display:block;width:min(52vw,320px);margin-top:4px}
+@media (max-height:500px){#menu{gap:4px}#menu h1{font-size:28px}#menu h1 br{display:none}#menu>p{font-size:13px}#jouer,#reprendre{padding:8px 48px;font-size:20px}}

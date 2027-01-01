@@ -1,5 +1,6 @@
 // Personnages (joueur et bots), armes.
 import * as THREE from 'three';
+import { tenue, pioche } from './profil.js';
 import { teteMalek } from './malek.js';
 import { creerCorps, animer, fusionner } from './corps.js';
 
@@ -25,14 +26,22 @@ export function modeleArme(id, mats) {
   const g = new THREE.Group();
   const p = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; };
   if (id === 'pioche') {
-    p(G.manche, mats.bois, 0, 0, .35);
-    p(G.fer, mats.metal, 0, 0, .78);
+    p(G.manche, mats.pioche?.manche || mats.bois, 0, 0, .35);
+    p(G.fer, mats.pioche?.fer || mats.metal, 0, 0, .78);
   } else {
     p(G.canon, mats.vernis[id], 0, 0, .35).scale.z = id === 'sniper' ? 1.5 : 1;
     p(G.crosse, mats.metal, 0, -.1, -.05);
     p(G.lueur, mats.neon[id], 0, .09, .35);
   }
   return g;
+}
+
+export function matsPioche(p) {
+  if (!p.fer) return null;
+  return {
+    manche: new THREE.MeshStandardMaterial({ color: p.manche, roughness: .7 }),
+    fer: new THREE.MeshPhysicalMaterial({ color: p.fer, metalness: .7, roughness: .22, clearcoat: 1, emissive: p.lueur ? p.fer : 0, emissiveIntensity: p.lueur || 0 })
+  };
 }
 
 export function matsArmes(bois, tex) {
@@ -62,7 +71,7 @@ function teteBot(peau, cheveux) {
 }
 
 export class Perso {
-  constructor(scene, mats, couleur, nom) {
+  constructor(scene, mats, couleur, nom, habit) {
     this.nom = nom;
     this.mats = mats;
     this.pos = new THREE.Vector3();
@@ -72,16 +81,23 @@ export class Perso {
     this.attente = 0; this.elims = 0;
 
     const heros = nom === 'Malek';
+    const t = heros ? habit || tenue() : null;
+    if (heros) {
+      this.mats = { ...mats, pioche: matsPioche(pioche()) };
+      couleur = t.detail;
+    }
     const std = (color, roughness = .8) => new THREE.MeshStandardMaterial({ color, roughness });
     const hasard = liste => liste[Math.floor(Math.random() * liste.length)];
     const peau = std(heros ? 0xd9a583 : hasard([0xf0c6a0, 0xd9a583, 0xa9714b, 0x6e4630]), .62);
     const materiaux = {
       peau,
-      haut: std(heros ? 0x16181f : couleur, .85),
-      pantalon: std(heros ? 0x27344f : hasard([0x2b3042, 0x4a4436, 0x3d4a3a, 0x222222])),
-      chaussure: std(heros ? 0xe8e8e8 : 0x2a211c, .5),
-      detail: std(heros ? 0xffb800 : 0x111111, .6)
+      haut: std(heros ? t.haut : couleur, .85),
+      pantalon: std(heros ? t.pantalon : hasard([0x2b3042, 0x4a4436, 0x3d4a3a, 0x222222])),
+      chaussure: std(heros ? t.chaussure : 0x2a211c, .5),
+      detail: std(heros ? t.detail : 0x111111, .6)
     };
+    if (t?.lumineux) { materiaux.detail.emissive.set(t.detail); materiaux.detail.emissiveIntensity = 2.5; }
+    if (t?.metal) { materiaux.haut.metalness = t.metal; materiaux.haut.roughness = .28; }
     const tete = heros ? teteMalek() : teteBot(peau, std(hasard([0x17100c, 0x4a2c16, 0x8a5a2b, 0xc9a45c]), .9));
     tete.scale.setScalar(.6);
     fusionner(tete);
