@@ -96,3 +96,37 @@ progress{width:150px;height:8px;accent-color:#ffd23f}
 #presents li{background:#2a7d46;padding:4px 14px;border-radius:20px;font-weight:800}
 .mort #bTir,.mort #bTir2,.mort #bSaut,.mort #bViser,.mort #bRecharge,.mort #bSoin,.mort .bati,.mort #armes,.mort #viseur,.mort #bPouvoir,.mort #bSac,.mort #joystick,.mort #bAction,.mort #bSauter,.mort #bSortir,.mort #bModifier,.mort #bCasser{display:none!important}
 .ecran [hidden]{display:none!important}
+
+/* salon d'accueil */
+#menu{position:fixed;inset:0;overflow:hidden;background:radial-gradient(ellipse at 50% 45%,#3f7fe0 0%,#243f9a 45%,#170f45 100%)}
+#salonVue{position:absolute;inset:0;width:100%;height:100%}
+#entete{position:absolute;top:0;left:0;right:0;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px max(10px,env(safe-area-inset-right)) 6px max(10px,env(safe-area-inset-left));background:linear-gradient(#0009,#0000)}
+#menu h1{font-size:clamp(22px,7vh,44px);font-style:italic;letter-spacing:1px;line-height:1;text-shadow:0 3px 0 #0008}
+#menu nav{display:flex;gap:6px}
+#menu nav button,.carte-salon button{padding:7px 12px;border:0;border-radius:8px;background:#ffffff2b;color:#fff;font-weight:800;font-size:14px}
+#profil{font-size:13px}
+#profil progress{width:min(16vw,120px)}
+#resultat{position:absolute;top:52px;left:50%;transform:translateX(-50%);width:max-content;max-width:94vw;text-align:center;font-weight:800;font-size:14px;color:#ffe27a;text-shadow:0 2px 4px #000}
+.carte-salon{position:absolute;bottom:max(8px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:4px;background:#0a1030cc;border:1px solid #ffffff30;border-radius:12px;padding:8px;font-size:13px}
+#choix{left:max(8px,env(safe-area-inset-left))}
+#choix label{justify-content:space-between}
+#choix select{padding:2px 6px;font-size:14px}
+#famille{left:50%;transform:translateX(-50%);align-items:center;text-align:center;max-width:36vw}
+#famille #entree,#famille #salon{gap:4px}
+#famille #entree div{display:flex;gap:4px}
+#famille #codeSaisi{width:90px;font-size:15px;letter-spacing:2px;padding:3px}
+#famille #code{font-size:24px;letter-spacing:5px}
+#creer{background:#1f8fe0!important}
+#depart{position:absolute;right:max(12px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:flex-end;gap:4px;text-shadow:0 2px 4px #000}
+#menu #jouer{font-size:clamp(20px,6vh,30px);font-weight:900;font-style:italic;padding:14px 34px;border:0;border-radius:6px;transform:skewX(-7deg);background:linear-gradient(#fff36a,#ffc400);color:#14213d;box-shadow:0 5px 0 #a87900}
+#menu #jouer.pret{background:linear-gradient(#6dff9d,#18b857);box-shadow:0 5px 0 #0d6b33}
+#compte{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:35vh;font-weight:900;color:#ffd23f;text-shadow:0 6px 20px #000;pointer-events:none}
+#menu [hidden]{display:none!important}
+#pause{z-index:6}
+@media (orientation:portrait){
+  #entete{flex-wrap:wrap;justify-content:center}
+  #resultat{top:100px}
+  #choix{bottom:250px}
+  #famille{bottom:110px;max-width:90vw}
+  #depart{left:0;right:0;align-items:center}
+}

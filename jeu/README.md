@@ -1,6 +1,8 @@
-# Dernier Cercle
+# NejjarNite
 
 Jeu original de type battle royale, jouable dans le navigateur (mobile et ordinateur) contre des bots.
+Première page : le salon. Chacun choisit, appuie sur PRÊT ; la partie démarre quand tout le monde a confirmé.
+
 Personnages : Malek, Jennah, Mjido, Mohammed, Sandy, Rayen, Jassim, Sajeed, Hilal.
 
 Coffres : une arme et deux soins. Inventaire de 5 cases. Constructions modifiables (fenêtre, porte, muret, trappe, rotation) ou destructibles.

@@ -71,6 +71,8 @@ export const reseau = {
         }
         this.pairs.push({ conn, info: m.info, index: -1, vu: Date.now() });
         this.annoncerSalon();
+      } else if (m.t === 'info') {
+        if (pair) { pair.info = m.info; this.annoncerSalon(); }
       } else if (pair) this.surMessage(m, pair.index, pair);
     });
     conn.on('close', () => this.retirer(conn));
@@ -106,6 +108,14 @@ export const reseau = {
     const liste = this.liste();
     for (const p of this.pairs) p.conn.send({ t: 'salon', liste, equipe: this.equipe });
     this.surSalon(liste, this.equipe);
+  },
+
+  // choix de personnage ou confirmation « prêt »
+  majInfo(info) {
+    this.info = info;
+    if (!this.actif) return;
+    if (this.hote) this.annoncerSalon();
+    else this.lien?.send({ t: 'info', info });
   },
 
   lancer(config) {

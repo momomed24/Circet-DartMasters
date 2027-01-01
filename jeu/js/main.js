@@ -7,12 +7,12 @@ import { Perso, ARMES, matsArmes } from './entites.js';
 import { Construction, COUT } from './construction.js';
 import { creerControles } from './controles.js';
 import { activerSon, son } from './audio.js';
-import { portraitAmi } from './malek.js';
-import { AMIS, ami } from './amis.js';
+import { creerAccueil } from './accueil.js';
+import { AMIS } from './amis.js';
 import { SOINS, CASES } from './objets.js';
 import { garer } from './vehicules.js';
 import { POUVOIRS } from './pouvoirs.js';
-import { progresser, gagnerXp, profil, tenue, TENUES, PIOCHES } from './profil.js';
+import { progresser, gagnerXp, profil, TENUES, PIOCHES } from './profil.js';
 import { reseau, MAX_JOUEURS } from './reseau.js';
 import { initEcrans, majProfil } from './boutique.js';
 
@@ -55,7 +55,7 @@ function redimensionner() {
 }
 addEventListener('resize', redimensionner);
 
-const moiInfo = () => ({ nom: profil.perso, tenue: profil.tenue, pioche: profil.pioche });
+const moiInfo = () => ({ nom: profil.perso, tenue: profil.tenue, pioche: profil.pioche, pret });
 
 // tout ce qui doit être identique sur chaque appareil
 function creerConfig(joueurs, nbBots, equipe) {
@@ -552,6 +552,7 @@ function synchroniser(dt) {
 
 const pieceDe = cle => construction?.pieces.get(cle);
 reseau.surMessage = (m, de) => {
+  if (m.t === 'compte') return reseau.surCompte(m.n);
   if (!partie || !scene) return;
   // l'hôte retransmet aux autres ce qu'un joueur a fait
   if (reseau.hote && ['tir', 'coffre', 'bati', 'modif', 'casse', 'abime', 'arbre', 'mort'].includes(m.t)) reseau.envoyer(m, de);
@@ -922,6 +923,7 @@ function boucle(t) {
   requestAnimationFrame(boucle);
   const dt = Math.min(.05, (t - dernierT) / 1000 || 0);
   dernierT = t;
+  if (!$('menu').hidden) { accueil.image(dt); return; }
   if ((pause && !reseau.actif) || !scene) return;
   if (partie) avancer(dt); else temps.value += dt;
   monde.temps.value = temps.value;
@@ -946,9 +948,7 @@ function mettrePause() {
   pause = true;
   controles.tir = false;
   document.exitPointerLock?.();
-  $('menu').hidden = false;
-  $('reprendre').hidden = false;
-  $('jouer').textContent = reseau.actif ? 'QUITTER LA PARTIE' : 'RECOMMENCER';
+  $('pause').hidden = false;
 }
 
 function finir(victoire, place) {
@@ -964,15 +964,14 @@ function finir(victoire, place) {
   const monte = gagnerXp(xp);
   $('resultat').textContent = (victoire ? '🏆 VICTOIRE !' : `Éliminé — ${place}ᵉ place.`) + ` Éliminations : ${joueur.elims} • +${xp} XP • +${piecesPartie} 🪙` + (monte ? ` • NIVEAU ${profil.niveau} !` : '');
   majProfil();
-  $('jouer').textContent = 'REJOUER';
   $('hud').hidden = true;
+  $('pause').hidden = true;
   $('menu').hidden = false;
-  $('reprendre').hidden = true;
-  if (reseau.actif) {   // retour au salon pour la revanche
-    $('menu').hidden = true;
-    $('enligne').hidden = false;
-    $('etatReseau').textContent = $('resultat').textContent;
-  }
+  // retour au salon : chacun devra confirmer à nouveau
+  pret = false;
+  if (reseau.actif && reseau.hote) for (const p of reseau.pairs) p.info.pret = false;
+  reseau.majInfo(moiInfo());
+  majSalon();
 }
 
 function pleinEcran() {
@@ -983,7 +982,8 @@ function pleinEcran() {
 
 function demarrer(config) {
   if (!renderer) initialiser();
-  for (const id of ['menu', 'enligne', 'boutique', 'defis', 'sac']) $(id).hidden = true;
+  annulerCompte();
+  for (const id of ['menu', 'pause', 'boutique', 'defis', 'sac']) $(id).hidden = true;
   $('hud').hidden = false;
   partie = true; pause = false;
   controles.viser = false;
@@ -992,69 +992,124 @@ function demarrer(config) {
   dessinerFond();
 }
 
+// ---- salon : choisir, confirmer, démarrer
+let pret = false, compte = null, liste = [];
+const accueil = creerAccueil($('salonVue'));
+const etatReseau = t => { $('etatReseau').textContent = t; };
+
+function majSalon() {
+  const enLigne = reseau.actif;
+  const joueurs = enLigne && liste.length ? liste : [{ ...moiInfo(), pret }];
+  accueil.maj(joueurs, enLigne);
+  $('jouer').textContent = pret ? '✔ PRÊT !' : 'PRÊT ?';
+  $('jouer').classList.toggle('pret', pret);
+  $('entree').hidden = enLigne;
+  $('salon').hidden = !enLigne;
+  $('ligneEquipe').hidden = !(enLigne && reseau.hote);
+  $('nbBots').disabled = enLigne && !reseau.hote;
+  const prets = joueurs.filter(j => j.pret).length;
+  $('attente').textContent = !enLigne ? 'Choisis, puis confirme'
+    : joueurs.length < 2 ? 'En attente de la famille…' : `${prets} / ${joueurs.length} prêts`;
+  if (enLigne) {
+    $('code').textContent = reseau.code;
+    $('presents').textContent = `${joueurs.length} / ${MAX_JOUEURS} connectés`;
+  }
+}
+
+function afficherCompte(n) {
+  $('compte').hidden = !n;
+  $('compte').textContent = n || '';
+}
+function annulerCompte() {
+  if (compte) { clearInterval(compte); compte = null; if (reseau.actif && reseau.hote) reseau.envoyer({ t: 'compte', n: 0 }); }
+  afficherCompte(0);
+}
+
+// 3, 2, 1 puis la partie démarre (en ligne, c'est l'hôte qui compte)
+function lancerCompte() {
+  if (compte) return;
+  let n = 3;
+  const pas = () => {
+    afficherCompte(n);
+    if (reseau.actif) reseau.envoyer({ t: 'compte', n });
+    son('bati');
+  };
+  pas();
+  compte = setInterval(() => {
+    if (--n > 0) return pas();
+    annulerCompte();
+    if (!reseau.actif) return demarrer(creerConfig([moiInfo()], +$('nbBots').value, false));
+    const config = creerConfig(reseau.liste(), +$('nbBots').value, reseau.equipe);
+    reseau.lancer(config);
+    demarrer(config);
+  }, 900);
+}
+
 $('jouer').addEventListener('click', () => {
-  if (reseau.actif) return location.reload();
   activerSon();
   pleinEcran();
   // la qualité graphique demande un nouveau moteur de rendu
-  if (renderer && q !== QUALITES[$('qualite').value]) { sessionStorage.setItem('qualite', $('qualite').value); location.reload(); return; }
-  demarrer(creerConfig([moiInfo()], +$('nbBots').value, false));
+  if (!reseau.actif && renderer && q !== QUALITES[$('qualite').value]) { sessionStorage.setItem('qualite', $('qualite').value); location.reload(); return; }
+  pret = !pret;
+  if (reseau.actif) reseau.majInfo(moiInfo());
+  else if (pret) lancerCompte();
+  else annulerCompte();
+  majSalon();
 });
 
-// ---- salon en ligne
-const etatReseau = t => { $('etatReseau').textContent = t; };
+// changer de choix annule la confirmation
+function choixModifie() {
+  const avant = JSON.stringify(reseau.info && { ...reseau.info, pret: 0 });
+  if (reseau.actif && avant === JSON.stringify({ ...moiInfo(), pret: 0 })) return majSalon();
+  pret = false;
+  if (reseau.actif) reseau.majInfo(moiInfo()); else annulerCompte();
+  majSalon();
+}
+
 function connecter(promesse) {
   activerSon();
   pleinEcran();
+  pret = false;
   etatReseau('Connexion…');
   $('creer').disabled = $('rejoindre').disabled = true;
-  promesse.then(() => etatReseau('')).catch(e => { etatReseau(e.message); $('creer').disabled = $('rejoindre').disabled = false; });
+  promesse.then(() => { etatReseau(''); majSalon(); }).catch(e => { etatReseau(e.message); $('creer').disabled = $('rejoindre').disabled = false; });
 }
-$('ouvrirEnLigne').addEventListener('click', () => { $('menu').hidden = true; $('enligne').hidden = false; });
-$('creer').addEventListener('click', () => connecter(reseau.creer(moiInfo())));
+$('creer').addEventListener('click', () => { annulerCompte(); connecter(reseau.creer(moiInfo())); });
 $('rejoindre').addEventListener('click', () => {
   if ($('codeSaisi').value.trim().length < 6) return etatReseau('Le code fait 6 caractères.');
+  annulerCompte();
   connecter(reseau.rejoindre($('codeSaisi').value, moiInfo()));
 });
-$('quitterEnLigne').addEventListener('click', () => {
-  if (reseau.actif) return location.reload();
-  $('enligne').hidden = true; $('menu').hidden = false;
-});
+$('quitterSalon').addEventListener('click', () => location.reload());
+$('quitter').addEventListener('click', () => location.reload());
 $('equipe').addEventListener('change', () => { reseau.equipe = $('equipe').value === '1'; reseau.annoncerSalon(); });
-$('lancer').addEventListener('click', () => {
-  const config = creerConfig(reseau.liste(), +$('botsEnLigne').value, reseau.equipe);
-  reseau.lancer(config);
-  demarrer(config);
-});
-reseau.surSalon = (liste, ensemble) => {
-  $('entree').hidden = true;
-  $('salon').hidden = false;
-  $('code').textContent = reseau.code;
-  $('presents').replaceChildren(...liste.map(j => Object.assign(document.createElement('li'), { textContent: j.nom })));
-  $('reglages').hidden = !reseau.hote;
-  $('attente').textContent = reseau.hote ? `${liste.length} / ${MAX_JOUEURS} joueurs` : `En attente de l'hôte… (${ensemble ? 'tous ensemble' : 'chacun pour soi'})`;
+
+reseau.surSalon = (presents, ensemble) => {
+  liste = presents;
+  if (reseau.hote) {
+    const tousPrets = liste.length >= 2 && liste.every(j => j.pret);
+    if (tousPrets && !reseau.enPartie) lancerCompte(); else annulerCompte();
+  } else if (!partie) etatReseau(ensemble ? 'Mode : tous ensemble' : 'Mode : chacun pour soi');
+  if (!partie) majSalon();
 };
+reseau.surCompte = afficherCompte;
 reseau.surDepart = demarrer;
 reseau.surFerme = raison => {
   if (reseau.fermee) return;
-  reseau.fermee = true; reseau.actif = false; partie = false;
-  $('hud').hidden = true; $('menu').hidden = true; $('enligne').hidden = false;
-  $('salon').hidden = true; $('entree').hidden = true;
-  etatReseau(raison + ' Touche « Retour » pour recommencer.');
-  $('quitterEnLigne').onclick = () => location.reload();
+  reseau.fermee = true; reseau.actif = false; partie = false; liste = []; pret = false;
+  $('hud').hidden = true; $('pause').hidden = true; $('menu').hidden = false;
+  afficherCompte(0);
+  majSalon();
+  etatReseau(raison + ' Recharge la page pour recommencer.');
+  $('creer').disabled = $('rejoindre').disabled = true;
 };
-$('reprendre').addEventListener('click', () => { pause = false; $('menu').hidden = true; });
+$('reprendre').addEventListener('click', () => { pause = false; $('pause').hidden = true; });
 document.addEventListener('visibilitychange', () => { if (document.hidden && partie && !pause && !reseau.actif) mettrePause(); });
 const memo = sessionStorage.getItem('qualite');
 if (memo) $('qualite').value = memo;
 requestAnimationFrame(boucle);
-const majPortrait = () => {
-  const a = ami(profil.perso), t = tenue();
-  $('portrait').src = portraitAmi(a, t.id === 'classique' ? a.haut : t.haut);
-  $('nomPerso').textContent = a.nom.toUpperCase();
-};
 $('fermerSac').addEventListener('click', () => { $('sac').hidden = true; });
-majPortrait();
-initEcrans(majPortrait);
+initEcrans(choixModifie);
+majSalon();
 // accès pour les tests automatiques
 window.jeu = { get etat() { return { partie, joueur, persos, monde, zone, vehicules, conduite, sac, sel, construction, piece, ressources, renderer, bus }; }, avancer, action };

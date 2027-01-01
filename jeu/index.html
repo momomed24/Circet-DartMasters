@@ -6,7 +6,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#0b1626">
-<title>Dernier Cercle</title>
+<title>NejjarNite</title>
 <link rel="stylesheet" href="style.css">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 </head>
@@ -53,49 +53,49 @@
   <div id="contenuSac"></div>
 </section>
 
-<section id="enligne" class="ecran page" hidden>
-  <header><button id="quitterEnLigne" class="retour2">← Retour</button><h2>Jouer en ligne</h2><span></span></header>
-  <p id="etatReseau"></p>
-  <div id="entree">
-    <p>Un appareil crée la partie, les autres tapent son code.</p>
-    <button id="creer" class="gros-bouton">Créer une partie</button>
-    <div class="rangee"><input id="codeSaisi" maxlength="6" placeholder="CODE" autocapitalize="characters" autocomplete="off"><button id="rejoindre" class="retour2">Rejoindre</button></div>
+<section id="menu">
+  <canvas id="salonVue"></canvas>
+  <header id="entete">
+    <h1>NEJJAR<em>NITE</em></h1>
+    <nav><button id="ouvrirBoutique">🛒 Boutique</button><button id="ouvrirDefis">🎯 Défis</button></nav>
+    <div id="profil"><b>NIV. <span id="niveau">1</span></b><div><progress id="xp"></progress><small id="texteXp"></small></div><b>🪙 <span id="pieces">0</span></b></div>
+  </header>
+  <p id="resultat"></p>
+  <div id="choix" class="carte-salon">
+    <label>Personnage <select id="choixPerso"></select></label>
+    <label>Adversaires <select id="nbBots"><option>9</option><option>19</option><option selected>29</option><option>49</option></select></label>
+    <label id="ligneEquipe" hidden>Mode <select id="equipe"><option value="1">Tous ensemble</option><option value="0">Chacun pour soi</option></select></label>
+    <label>Graphismes <select id="qualite"><option value="bas">Fluide</option><option value="moyen" selected>Équilibré</option><option value="haut">Réaliste max</option></select></label>
   </div>
-  <div id="salon" hidden>
-    <p>Code à donner à la famille :</p>
-    <strong id="code"></strong>
-    <ul id="presents"></ul>
-    <p id="attente"></p>
-    <div id="reglages">
-      <label>Mode <select id="equipe"><option value="1">Tous ensemble</option><option value="0">Chacun pour soi</option></select></label>
-      <label>Adversaires <select id="botsEnLigne"><option>9</option><option selected>19</option><option>29</option></select></label>
-      <button id="lancer" class="gros-bouton">LANCER</button>
+  <div id="famille" class="carte-salon">
+    <div id="entree">
+      <b>Jouer en famille</b>
+      <button id="creer">Créer un salon</button>
+      <div><input id="codeSaisi" maxlength="6" placeholder="CODE" autocapitalize="characters" autocomplete="off"><button id="rejoindre">Rejoindre</button></div>
     </div>
+    <div id="salon" hidden>
+      <small>Code à donner à la famille</small>
+      <strong id="code"></strong>
+      <span id="presents"></span>
+      <button id="quitterSalon">Quitter le salon</button>
+    </div>
+    <small id="etatReseau"></small>
   </div>
+  <div id="depart">
+    <span id="attente"></span>
+    <button id="jouer">PRÊT ?</button>
+  </div>
+  <div id="compte" hidden></div>
 </section>
 
-<section id="menu" class="ecran">
-  <h1>DERNIER<br><em>CERCLE</em></h1>
-  <figure><img id="portrait" alt="Avatar choisi"><figcaption id="nomPerso">MALEK</figcaption></figure>
-  <p id="resultat">Saute du bus volant, équipe-toi, construis et sois le dernier debout.</p>
-  <div id="profil"><b>NIV. <span id="niveau">1</span></b><div><progress id="xp"></progress><small id="texteXp"></small></div><b>🪙 <span id="pieces">0</span></b></div>
-  <div class="rangee"><button id="ouvrirEnLigne">🌐 En ligne</button><button id="ouvrirBoutique">🛒 Boutique</button><button id="ouvrirDefis">🎯 Défis</button></div>
-  <label>Personnage <select id="choixPerso"></select></label>
-  <label>Graphismes
-    <select id="qualite">
-      <option value="bas">Fluide</option>
-      <option value="moyen" selected>Équilibré</option>
-      <option value="haut">Réaliste max</option>
-    </select>
-  </label>
-  <label>Adversaires
-    <select id="nbBots"><option>19</option><option selected>29</option><option>49</option></select>
-  </label>
-  <button id="jouer">JOUER</button>
-  <button id="reprendre" hidden>REPRENDRE</button>
+<section id="pause" class="ecran" hidden>
+  <h2>Pause</h2>
+  <button id="reprendre" class="gros-bouton">REPRENDRE</button>
+  <button id="quitter" class="retour2">Quitter la partie</button>
   <small>Tactile : joystick à gauche, glisser à droite pour viser.<br>
-  Clavier : ZQSD, Espace, clic, clic droit, R, E, H, Tab (sac), 1-6, C/V/B construire, F modifier, X casser, G pouvoir, E monter et descendre.</small>
+  Clavier : ZQSD, Espace, clic, clic droit, R, E, H, Tab (sac), 1-6, C/V/B construire, F modifier, X casser, G pouvoir.</small>
 </section>
+
 <section id="boutique" class="ecran page" hidden>
   <header><button class="retour">← Retour</button><h2>Boutique</h2><b>🪙 <span id="solde"></span></b></header>
   <p id="avis"></p>
