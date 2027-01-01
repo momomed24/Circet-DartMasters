@@ -103,7 +103,7 @@ function atteindre(haut, bas, a, b, cible, pole) {
 
 const cible = new THREE.Vector3(), pole = new THREE.Vector3();
 // vit : vitesse au sol ; avant/cote : direction du déplacement vue par le personnage
-export function animer(k, dt, { vit, avant, cote, auSol, chute, arme, coup, tangage }) {
+export function animer(k, dt, { vit, avant, cote, auSol, chute, libre, arme, coup, tangage }) {
   k.t += dt;
   const doux = Math.min(1, dt * 10);
   k.allure += ((auSol ? vit : 0) - k.allure) * doux;
@@ -156,7 +156,8 @@ export function animer(k, dt, { vit, avant, cote, auSol, chute, arme, coup, tang
   k.prise.updateMatrix();
   k.membres.forEach(m => {
     const droit = m.c < 0;
-    if (chute) cible.set(m.c * .3, .78, .06);
+    if (libre) cible.set(m.c * .62, .52, .22);
+    else if (chute) cible.set(m.c * .3, .78, .06);
     else if (droit) cible.set(0, -.06, 0).applyMatrix4(k.prise.matrix);
     else if (longue) cible.set(0, -.05, .34).applyMatrix4(k.prise.matrix);
     else cible.set(.27, -.09 + Math.abs(balance) * .12 * course, .03 + balance * (.16 + .2 * course) * bouge);

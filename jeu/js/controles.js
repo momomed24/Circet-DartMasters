@@ -57,6 +57,7 @@ export function creerControles(canvas, surAction) {
   bouton('bAction', () => surAction('ouvrir'));
   bouton('bSoin', () => surAction('soin'));
   bouton('bPause', () => surAction('pause'));
+  bouton('bSauter', () => surAction('sauter'));
   for (const b of document.querySelectorAll('.bati')) b.addEventListener('pointerdown', ev => { ev.preventDefault(); surAction('bati', b.dataset.piece); });
 
   addEventListener('keydown', ev => {

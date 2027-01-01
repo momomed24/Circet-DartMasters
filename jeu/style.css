@@ -48,3 +48,7 @@ small{opacity:.7}
 figure{display:flex;flex-direction:column;align-items:center;font-weight:900;letter-spacing:3px}
 #portrait{width:min(26vh,180px);height:min(26vh,180px);border-radius:50%;border:3px solid #ffd23f;background:radial-gradient(#5b7db8,#1a2a47)}
 @media (max-height:500px){.ecran{gap:5px}.ecran>p,.ecran>label,.ecran>h1{max-width:58vw}figure{position:absolute;left:3%;top:50%;transform:translateY(-50%)}#portrait{width:34vh;height:34vh}small{display:none}}
+#carte{pointer-events:auto;z-index:2}
+#carte.grande{top:50%;left:50%;transform:translate(-50%,-50%);width:min(92vh,92vw);height:min(92vh,92vw)}
+#bSauter{position:absolute;pointer-events:auto;right:max(20px,env(safe-area-inset-right));top:50%;padding:18px 30px;font-size:22px;font-weight:900;border:0;border-radius:16px;background:#ffd23f;color:#14213d}
+.vol #bTir,.vol #bTir2,.vol #bSaut,.vol #bViser,.vol #bRecharge,.vol #bSoin,.vol .bati,.vol #armes,.vol #viseur{display:none}

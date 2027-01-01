@@ -59,7 +59,7 @@ export class Construction {
     } else {
       const [l, h, p] = e.geo === 'murX' ? [C, H, .25] : e.geo === 'murZ' ? [.25, H, C] : [C, .25, C];
       piece.boite = { min: { x: e.x - l / 2, y: e.y - h / 2, z: e.z - p / 2 }, max: { x: e.x + l / 2, y: e.y + h / 2, z: e.z + p / 2 }, piece };
-      this.monde.boites.push(piece.boite);
+      this.monde.ajouterBoite(piece.boite);
     }
     this.pieces.set(e.cle, piece);
     return piece;
@@ -69,7 +69,7 @@ export class Construction {
     piece.pv -= d;
     if (piece.pv > 0) return false;
     this.scene.remove(piece.mesh);
-    this.monde.boites.splice(this.monde.boites.indexOf(piece.boite), 1);
+    if (piece.boite) this.monde.retirerBoite(piece.boite);
     this.pieces.delete(piece.cle);
     return true;
   }

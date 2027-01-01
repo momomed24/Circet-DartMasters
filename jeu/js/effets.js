@@ -26,16 +26,16 @@ export function creerCiel(renderer, scene) {
         #include <colorspace_fragment>
       }`
   });
-  const ciel = new THREE.Mesh(new THREE.SphereGeometry(450, 32, 16), mat);
+  const ciel = new THREE.Mesh(new THREE.SphereGeometry(900, 32, 16), mat);
   ciel.frustumCulled = false;
   scene.add(ciel);
   // Éclairage par image (IBL) : le ciel est pré-filtré et éclaire tous les matériaux
   const pmrem = new THREE.PMREMGenerator(renderer), s = new THREE.Scene();
   s.add(new THREE.Mesh(ciel.geometry, mat));
-  scene.environment = pmrem.fromScene(s, 0, 1, 1000).texture;
+  scene.environment = pmrem.fromScene(s, 0, 1, 2000).texture;
   scene.environmentIntensity = .65;
   pmrem.dispose();
-  scene.fog = new THREE.Fog(0x9fb6d6, 120, 420);
+  scene.fog = new THREE.Fog(0x9fb6d6, 160, 680);
   return ciel;
 }
 

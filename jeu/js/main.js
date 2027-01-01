@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { creerTextures } from './textures.js';
-import { Monde, hauteurTerrain, DEMI, TAILLE } from './monde.js';
+import { Monde, hauteurTerrain, DEMI, TAILLE, SITES } from './monde.js';
+import { Bus } from './bus.js';
 import { creerCiel, creerSoleil, creerRayons, creerTempete, Particules, SOLEIL } from './effets.js';
 import { Perso, ARMES, matsArmes } from './entites.js';
 import { Construction, COUT } from './construction.js';
@@ -10,13 +11,14 @@ import { portraitMalek } from './malek.js';
 
 const $ = id => document.getElementById(id);
 const QUALITES = {
-  bas: { dpr: 1, ombres: 512, reflet: 0, terrain: 128, arbres: 90, herbe: 500, rayons: 8, particules: 600 },
-  moyen: { dpr: 1.4, ombres: 1024, reflet: 384, terrain: 180, arbres: 150, herbe: 1600, rayons: 18, particules: 1500 },
-  haut: { dpr: 2, ombres: 2048, reflet: 1024, terrain: 256, arbres: 220, herbe: 3500, rayons: 32, particules: 3000 }
+  bas: { dpr: 1, ombres: 512, reflet: 0, terrain: 192, arbres: 420, herbe: 2500, rayons: 8, particules: 600 },
+  moyen: { dpr: 1.4, ombres: 1024, reflet: 384, terrain: 280, arbres: 750, herbe: 9000, rayons: 18, particules: 1500 },
+  haut: { dpr: 2, ombres: 2048, reflet: 1024, terrain: 380, arbres: 1100, herbe: 20000, rayons: 32, particules: 3000 }
 };
-const NOMS = 'Lynx,Vega,Zéphyr,Onyx,Braise,Cobalt,Mistral,Quartz,Nova,Faucon,Iris,Rocco,Saphir,Torrent,Kiwi,Pixel,Orage,Sirocco,Mango,Givre,Loutre,Comète,Titan,Bambou,Ronin,Pépite,Cactus,Nimbus,Falaise'.split(',');
+const NOMS = 'Lynx,Vega,Zéphyr,Onyx,Braise,Cobalt,Mistral,Quartz,Nova,Faucon,Iris,Rocco,Saphir,Torrent,Kiwi,Pixel,Orage,Sirocco,Mango,Givre,Loutre,Comète,Titan,Bambou,Ronin,Pépite,Cactus,Nimbus,Falaise,Ambre,Brume,Cyclone,Delta,Écho,Flèche,Galet,Houx,Indigo,Jade,Koala,Lave,Météore,Nacre,Opale,Puma,Roc,Silex,Tonnerre,Ursa'.split(',');
 // rayon de la zone : [attente, durée de fermeture, rayon final]
-const PHASES = [[45, 35, 95], [30, 30, 55], [25, 25, 28], [20, 20, 10], [15, 20, 1]];
+const PHASES = [[70, 45, 190], [45, 40, 105], [35, 30, 55], [25, 25, 22], [20, 25, 1]];
+let bus;
 
 const canvas = $('vue');
 let renderer, scene, camera, monde, ciel, soleil, rayons, particules, construction, tempete, mats;
@@ -34,7 +36,7 @@ function initialiser() {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  camera = new THREE.PerspectiveCamera(68, 1, .2, 900);
+  camera = new THREE.PerspectiveCamera(68, 1, .3, 1600);
   redimensionner();
 }
 function redimensionner() {
@@ -59,30 +61,53 @@ function nouvellePartie() {
   tempete = creerTempete(temps);
   scene.add(tempete);
 
-  zone = { x: 0, z: 0, r: 175, phase: 0, t: PHASES[0][0], ferme: false };
+  zone = { x: 0, z: 0, r: 350, phase: 0, t: PHASES[0][0], ferme: false };
   inventaire = { pioche: { balles: 0 } };
   ressources = 40; soins = 1; sel = 0; bati = null; recharge = 0;
 
   joueur = new Perso(scene, mats, 0xffb800, 'Malek');
-  joueur.pos.set(-40, 55, 40);
-  joueur.cap = Math.atan2(40, -40);
-  joueur.tangage = -.25;
+  bus = new Bus(scene);
+  joueur.cap = Math.atan2(bus.dir.x, bus.dir.z);
+  joueur.tangage = -.4;
   joueur.equiper('pioche');
+  joueur.bus = true; joueur.pos.copy(bus.objet.position); joueur.objet.visible = false;
   persos = [joueur];
   const n = +$('nbBots').value;
   for (let i = 0; i < n; i++) {
-    const b = new Perso(scene, mats, new THREE.Color().setHSL(i / n, .7, .45), NOMS[i]);
-    let x, z;
-    do { x = (Math.random() - .5) * 220; z = (Math.random() - .5) * 220; } while (hauteurTerrain(x, z) < 1.5);
-    b.pos.set(x, 30 + Math.random() * 25, z);
+    const b = new Perso(scene, mats, new THREE.Color().setHSL(i / n, .55, .38), NOMS[i]);
     b.equiper(['fusil', 'fusil', 'pompe', 'sniper'][i % 4]);
-    b.but = new THREE.Vector2(x, z);
+    b.bus = true; b.objet.visible = false;
+    b.pos.copy(bus.objet.position);
+    b.saut = 1.5 + Math.random() * (bus.duree - 3);
+    const [sx, sz] = SITES[i % SITES.length];
+    b.but = new THREE.Vector2(sx + (Math.random() - .5) * 60, sz + (Math.random() - .5) * 60);
     b.reflexion = Math.random();
+    b.pret = 8 + Math.random() * 14; // le temps de s'équiper après l'atterrissage
     persos.push(b);
   }
   $('fil').textContent = '';
-  dire('Ouvre les coffres dorés pour t\'armer', 6);
+  dire('Appuie sur SAUTER quand tu veux quitter le bus', bus.duree);
+  interfaceVol();
   majInventaire();
+}
+
+// boutons selon qu'on est dans le bus, en vol ou au sol
+function interfaceVol() {
+  const b = $('bSauter');
+  b.hidden = !(joueur.bus || joueur.chute);
+  b.textContent = joueur.bus ? 'SAUTER' : joueur.libre ? 'PLANEUR' : 'PIQUER';
+  $('hud').classList.toggle('vol', joueur.bus || joueur.chute);
+}
+
+function sauter(p) {
+  p.bus = false; p.chute = true; p.libre = true; p.vy = -6;
+  p.pos.copy(bus.objet.position).y -= 3;
+  p.objet.visible = true;
+  if (p === joueur) {
+    son('saut');
+    dire('Vise où tu veux et avance avec le joystick', 4);
+    interfaceVol();
+  }
 }
 
 function dire(texte, duree = 2) { $('message').textContent = texte; message.t = duree; }
@@ -109,6 +134,12 @@ function majInventaire() {
 function action(nom, arg) {
   if (nom === 'pause') { if (partie) mettrePause(); return; }
   if (!partie || pause || joueur.mort) return;
+  if (nom === 'sauter') {
+    if (joueur.bus) { if (bus.t > 1) sauter(joueur); }
+    else if (joueur.chute) { joueur.libre = !joueur.libre; interfaceVol(); }
+    return;
+  }
+  if (joueur.bus || joueur.chute) return;
   if (nom === 'arme' && ids()[arg]) {
     sel = arg; bati = null; recharge = 0;
     joueur.equiper(ids()[sel]);
@@ -202,7 +233,7 @@ function tirer(perso, o, d, id, precision) {
     const mur = monde.rayon(o, dir, a.portee);
     let cible = null, best = mur.t;
     for (const p of persos) {
-      if (p === perso || p.mort) continue;
+      if (p === perso || p.mort || p.bus) continue;
       const h = toucher(o, dir, p);
       if (h && h.t < best) { best = h.t; cible = { p, tete: h.tete }; }
     }
@@ -236,18 +267,36 @@ function tirer(perso, o, d, id, precision) {
   }
 }
 
+// dans le bus : caméra libre autour de lui
+function majDansBus() {
+  joueur.pos.copy(bus.objet.position);
+  visee.set(Math.sin(joueur.cap) * Math.cos(joueur.tangage), Math.sin(joueur.tangage), Math.cos(joueur.cap) * Math.cos(joueur.tangage));
+  camera.fov = 68; camera.updateProjectionMatrix();
+  camera.position.copy(bus.objet.position).addScaledVector(visee, -22).add(tmp.set(0, 4, 0));
+  camera.lookAt(tmp.copy(bus.objet.position).addScaledVector(visee, 12));
+  joueur.objet.visible = false;
+  if (controles.saut) { controles.saut = false; action('sauter'); }
+  if (bus.fini) sauter(joueur);
+}
+
 function majJoueur(dt) {
   const sensi = controles.sensibilite() * (camera.fov / 68);
   joueur.cap -= controles.regardX * sensi;
   joueur.tangage = THREE.MathUtils.clamp(joueur.tangage - controles.regardY * sensi, -1.2, 1.1);
   controles.regardX = controles.regardY = 0;
+  if (joueur.bus) return majDansBus();
 
   const [mx, my] = controles.direction();
-  const vit = joueur.chute ? 13 : controles.viser ? 4 : 8;
+  const vit = joueur.chute ? (joueur.libre ? 24 : 18) : controles.viser ? 4 : 8;
   const sin = Math.sin(joueur.cap), cos = Math.cos(joueur.cap);
-  if (controles.saut && joueur.auSol) { joueur.vy = 8.5; joueur.auSol = false; son('saut'); }
+  if (controles.saut && joueur.chute) action('sauter');
+  else if (controles.saut && joueur.auSol) { joueur.vy = 8.5; joueur.auSol = false; son('saut'); }
   controles.saut = false;
+  const enVol = joueur.chute;
+  // le planeur s'ouvre tout seul près du sol
+  if (joueur.libre && joueur.pos.y - Math.max(0, hauteurTerrain(joueur.pos.x, joueur.pos.z)) < 40) { joueur.libre = false; son('saut'); interfaceVol(); }
   joueur.bouger(monde, dt, (sin * my - cos * mx) * vit, (cos * my + sin * mx) * vit);
+  if (enVol && !joueur.chute) { interfaceVol(); dire('Ouvre les coffres dorés pour t\'armer', 5); }
   if (joueur.mort) return eliminer(joueur, null);
 
   // caméra à l'épaule
@@ -286,7 +335,21 @@ function majJoueur(dt) {
 }
 
 function majBot(b, dt) {
+  if (b.bus) {
+    b.pos.copy(bus.objet.position);
+    if (bus.t >= b.saut) sauter(b);
+    return;
+  }
+  if (b.chute) {
+    const dx = b.but.x - b.pos.x, dz = b.but.y - b.pos.z, d = Math.hypot(dx, dz);
+    if (b.libre && b.pos.y - Math.max(0, hauteurTerrain(b.pos.x, b.pos.z)) < 40) b.libre = false;
+    const v = d > 2 ? (b.libre ? 22 : 16) : 0;
+    b.cap = Math.atan2(dx, dz);
+    b.bouger(monde, dt, dx / (d || 1) * v, dz / (d || 1) * v);
+    return;
+  }
   b.reflexion -= dt;
+  b.pret -= dt;
   b.attente -= dt;
   const dist = (x, z) => Math.hypot(x - b.pos.x, z - b.pos.z);
   if (b.reflexion <= 0) {
@@ -294,7 +357,8 @@ function majBot(b, dt) {
     b.cible = null;
     let mieux = b.arme === 'sniper' ? 70 : 45;
     for (const p of persos) {
-      if (p === b || p.mort || p.chute) continue;
+      if (b.pret > 0) break;
+      if (p === b || p.mort || p.chute || p.bus) continue;
       const d = p.pos.distanceTo(b.pos) * (p === b.agresseur ? .5 : 1);
       if (d >= mieux) continue;
       const o = new THREE.Vector3(b.pos.x, b.pos.y + 1.6, b.pos.z);
@@ -304,7 +368,7 @@ function majBot(b, dt) {
     }
     const horsZone = dist(zone.x, zone.z) > zone.r * .85;
     if (horsZone || dist(b.but.x, b.but.y) < 3 || Math.random() < .08) {
-      const a = Math.random() * 7, r = Math.random() * Math.min(zone.r * .6, 60);
+      const a = Math.random() * 7, r = Math.random() * Math.min(zone.r * .6, 80);
       const cx = horsZone ? zone.x : b.pos.x, cz = horsZone ? zone.z : b.pos.z;
       b.but.set(cx + Math.cos(a) * r, cz + Math.sin(a) * r);
     }
@@ -348,7 +412,7 @@ function majBot(b, dt) {
 
 function majZone(dt) {
   const ph = PHASES[zone.phase];
-  zone.t -= dt;
+  if (bus.fini) zone.t -= dt;
   if (ph) {
     if (!zone.ferme && zone.t <= 0) {
       zone.ferme = true; zone.t = ph[1];
@@ -369,36 +433,50 @@ function majZone(dt) {
   tempete.scale.set(zone.r, 1, zone.r);
   const degats = (1 + zone.phase * 2) * dt;
   for (const p of persos) {
-    if (p.mort || Math.hypot(p.pos.x - zone.x, p.pos.z - zone.z) <= zone.r) continue;
+    if (p.mort || p.bus || p.chute || Math.hypot(p.pos.x - zone.x, p.pos.z - zone.z) <= zone.r) continue;
     p.blesser(degats, true);
     if (p.mort) eliminer(p, null);
   }
 }
 
+const K = 360;
 const carte = $('carte').getContext('2d');
+$('carte').addEventListener('pointerdown', ev => { ev.preventDefault(); $('carte').classList.toggle('grande'); });
 let fond;
 function dessinerFond() {
   fond = document.createElement('canvas');
-  fond.width = fond.height = 160;
+  fond.width = fond.height = K;
   const c = fond.getContext('2d');
-  for (let i = 0; i < 160; i += 2) for (let j = 0; j < 160; j += 2) {
-    const h = hauteurTerrain((i / 160 - .5) * TAILLE, (j / 160 - .5) * TAILLE);
-    c.fillStyle = h < 0 ? '#1d5d7d' : h < .9 ? '#d8c48a' : `hsl(95 40% ${28 + h * 2}%)`;
+  for (let i = 0; i < K; i += 2) for (let j = 0; j < K; j += 2) {
+    const h = hauteurTerrain((i / K - .5) * TAILLE, (j / K - .5) * TAILLE);
+    c.fillStyle = h < 0 ? '#1d5d7d' : h < 1 ? '#d8c48a' : h > 30 ? '#e8eef2' : h > 21 ? '#8a857c' : `hsl(95 38% ${26 + h * 1.4}%)`;
     c.fillRect(i, j, 2, 2);
+  }
+  c.font = 'bold 11px system-ui'; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = '#000b'; c.fillStyle = '#fff';
+  for (const [x, z, nom] of SITES) {
+    const u = (x / TAILLE + .5) * K, v = (z / TAILLE + .5) * K;
+    c.strokeText(nom, u, v); c.fillText(nom, u, v);
   }
 }
 function majHUD(dt) {
-  const u = x => (x / TAILLE + .5) * 160;
+  const u = x => (x / TAILLE + .5) * K;
   carte.drawImage(fond, 0, 0);
   carte.strokeStyle = '#c070ff'; carte.lineWidth = 2.5;
-  carte.beginPath(); carte.arc(u(zone.x), u(zone.z), zone.r / TAILLE * 160, 0, 7); carte.stroke();
+  carte.beginPath(); carte.arc(u(zone.x), u(zone.z), zone.r / TAILLE * K, 0, 7); carte.stroke();
+  if (!bus.fini) {
+    carte.setLineDash([8, 6]); carte.strokeStyle = '#fff'; carte.beginPath();
+    carte.moveTo(u(bus.depart.x), u(bus.depart.z));
+    carte.lineTo(u(bus.depart.x + bus.dir.x * 520), u(bus.depart.z + bus.dir.z * 520));
+    carte.stroke(); carte.setLineDash([]);
+    carte.fillStyle = '#ff5a3c'; carte.fillRect(u(bus.objet.position.x) - 6, u(bus.objet.position.z) - 6, 12, 12);
+  }
   carte.fillStyle = '#ffd23f';
   for (const c of monde.coffres) if (!c.ouvert) carte.fillRect(u(c.x) - 1, u(c.z) - 1, 2.5, 2.5);
   carte.save();
   carte.translate(u(joueur.pos.x), u(joueur.pos.z));
   carte.rotate(Math.PI - joueur.cap);
   carte.fillStyle = '#fff';
-  carte.beginPath(); carte.moveTo(0, -7); carte.lineTo(5, 5); carte.lineTo(-5, 5); carte.fill();
+  carte.beginPath(); carte.moveTo(0, -11); carte.lineTo(8, 8); carte.lineTo(-8, 8); carte.fill();
   carte.restore();
 
   $('vivants').textContent = persos.filter(p => !p.mort).length;
@@ -414,6 +492,7 @@ function majHUD(dt) {
 
 function avancer(dt) {
   temps.value += dt;
+  bus.maj(dt);
   majZone(dt);
   if (partie) majJoueur(dt);
   for (const p of persos) if (p !== joueur && !p.mort && partie) majBot(p, dt);
@@ -436,7 +515,8 @@ function boucle(t) {
     tmp.set(joueur.pos.x + (Math.random() - .5) * 30, joueur.pos.y + Math.random() * 5, joueur.pos.z + (Math.random() - .5) * 30);
     particules.emettre(tmp, 0xffdf90, 1, { vitesse: .35, vie: 3.5, taille: .07, gravite: 0 });
   }
-  for (const p of persos) if (p !== joueur) p.objet.visible = p.pos.distanceToSquared(camera.position) < (p.chute ? 160 : 90) ** 2;
+  for (const p of persos) if (p !== joueur) p.objet.visible = !p.bus && !p.mort && p.pos.distanceToSquared(camera.position) < (p.chute ? 180 : 110) ** 2;
+  monde.visibilite(camera.position);
   majHUD(dt);
   renderer.render(scene, camera);
 }
@@ -484,4 +564,4 @@ if (memo) $('qualite').value = memo;
 requestAnimationFrame(boucle);
 $('portrait').src = portraitMalek();
 // accès pour les tests automatiques
-window.jeu = { get etat() { return { partie, joueur, persos, monde, zone, inventaire, ressources, renderer }; }, avancer, action };
+window.jeu = { get etat() { return { partie, joueur, persos, monde, zone, inventaire, ressources, renderer, bus }; }, avancer, action };

@@ -3,6 +3,8 @@
 Jeu original de type battle royale, jouable dans le navigateur (mobile et ordinateur) contre des bots.
 Héros : Malek.
 
+La partie commence dans un bus volant : saute quand tu veux, pilote ta chute, ouvre le planeur. Île de 640 m, 9 lieux, jusqu'à 49 bots. Toucher la mini-carte l'agrandit.
+
 ## Lancer
 Les modules JavaScript exigent un serveur web : `python3 -m http.server` dans ce dossier, puis http://localhost:8000.
 Une fois publié (GitHub Pages ou hébergement classique), ouvrir `/jeu/`.

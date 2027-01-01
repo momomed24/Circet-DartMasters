@@ -14,7 +14,7 @@
 <canvas id="vue"></canvas>
 
 <div id="hud" hidden>
-  <canvas id="carte" width="160" height="160"></canvas>
+  <canvas id="carte" width="360" height="360"></canvas>
   <div id="infos"><span>👤 <b id="vivants"></b></span><span>💀 <b id="elims"></b></span><span>🌀 <b id="zone"></b></span></div>
   <div id="fil"></div>
   <div id="viseur"></div>
@@ -39,12 +39,13 @@
   <button id="bSol" class="b bati" data-piece="sol">▬</button>
   <button id="bRampe" class="b bati" data-piece="rampe">◢</button>
   <button id="bPause" class="b">⏸</button>
+  <button id="bSauter" hidden>SAUTER</button>
 </div>
 
 <section id="menu" class="ecran">
   <h1>DERNIER<br><em>CERCLE</em></h1>
   <figure><img id="portrait" alt="Avatar de Malek"><figcaption>MALEK</figcaption></figure>
-  <p id="resultat">Malek saute sur l'île, équipe-toi, construis et sois le dernier debout.</p>
+  <p id="resultat">Malek saute du bus volant, équipe-toi, construis et sois le dernier debout.</p>
   <label>Graphismes
     <select id="qualite">
       <option value="bas">Fluide</option>
@@ -53,7 +54,7 @@
     </select>
   </label>
   <label>Adversaires
-    <select id="nbBots"><option>9</option><option selected>19</option><option>29</option></select>
+    <select id="nbBots"><option>19</option><option selected>29</option><option>49</option></select>
   </label>
   <button id="jouer">JOUER</button>
   <button id="reprendre" hidden>REPRENDRE</button>

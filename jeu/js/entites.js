@@ -68,7 +68,7 @@ export class Perso {
     this.pos = new THREE.Vector3();
     this.vy = 0; this.cap = 0; this.tangage = 0;
     this.vie = 100; this.bouclier = 0; this.mort = false;
-    this.auSol = false; this.chute = true;
+    this.auSol = false; this.chute = true; this.libre = false; this.bus = false;
     this.attente = 0; this.elims = 0;
 
     const heros = nom === 'Malek';
@@ -116,29 +116,30 @@ export class Perso {
   bouger(monde, dt, dx, dz) {
     const ax = this.pos.x, az = this.pos.z;
     this.pos.x += dx * dt; this.pos.z += dz * dt;
-    const limite = 158;
+    const limite = 315;
     this.pos.x = THREE.MathUtils.clamp(this.pos.x, -limite, limite);
     this.pos.z = THREE.MathUtils.clamp(this.pos.z, -limite, limite);
     monde.collision(this.pos);
     this.vy -= 22 * dt;
-    if (this.chute) this.vy = Math.max(this.vy, -11);
+    if (this.chute) this.vy = Math.max(this.vy, this.libre ? -28 : -7);
     this.pos.y += this.vy * dt;
     const sol = Math.max(monde.sol(this.pos.x, this.pos.z, this.pos.y - Math.min(0, this.vy * dt)), -.9);
     if (this.pos.y <= sol + (this.auSol && this.vy <= 0 ? .4 : 0)) {
       if (this.vy < -26) this.blesser((-this.vy - 26) * 5, true);
-      this.pos.y = sol; this.vy = 0; this.auSol = true; this.chute = false;
+      this.pos.y = sol; this.vy = 0; this.auSol = true; this.chute = false; this.libre = false;
     } else this.auSol = false;
 
     // l'animation suit le déplacement réel : pas de jambes qui pédalent contre un mur
     const vx = (this.pos.x - ax) / (dt || 1), vz = (this.pos.z - az) / (dt || 1), v = Math.hypot(vx, vz);
     const sin = Math.sin(this.cap), cos = Math.cos(this.cap);
     animer(this.corps, dt, {
-      vit: v, auSol: this.auSol, chute: this.chute, arme: this.arme, tangage: this.tangage,
+      vit: v, auSol: this.auSol, chute: this.chute, libre: this.libre, arme: this.arme, tangage: this.tangage,
       avant: v ? (vx * sin + vz * cos) / v : 1, cote: v ? (vx * cos - vz * sin) / v : 0,
       coup: this.arme === 'pioche' ? THREE.MathUtils.clamp(this.attente / .45, 0, 1) : 0
     });
-    this.aile.visible = this.chute;
+    this.aile.visible = this.chute && !this.libre;
     this.objet.position.copy(this.pos);
     this.objet.rotation.y = this.cap;
+    this.objet.rotation.x = this.libre ? 1.15 : 0; // en chute libre, à plat ventre
   }
 }
