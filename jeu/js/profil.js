@@ -5,7 +5,12 @@ export const TENUES = [
   { id: 'ocean', nom: 'Océan', prix: 250, haut: 0x1673b9, pantalon: 0x14304d, chaussure: 0xffffff, detail: 0x39e0d0 },
   { id: 'flamme', nom: 'Flamme', prix: 400, haut: 0xc9261c, pantalon: 0x1b1b1f, chaussure: 0xff7a1a, detail: 0xff9d00, lumineux: true },
   { id: 'neon', nom: 'Néon', prix: 650, haut: 0x23103f, pantalon: 0x120a24, chaussure: 0x39ff9c, detail: 0x39ff9c, lumineux: true },
-  { id: 'or', nom: 'Champion d\'or', prix: 1200, haut: 0xd9a520, pantalon: 0x22201c, chaussure: 0xf6d365, detail: 0xffffff, metal: .85 }
+  { id: 'or', nom: 'Champion d\'or', prix: 1200, haut: 0xd9a520, pantalon: 0x22201c, chaussure: 0xf6d365, detail: 0xffffff, metal: .85 },
+  { id: 'ninja', nom: 'Ninja', prix: 350, haut: 0x14141a, pantalon: 0x14141a, chaussure: 0x0c0c0c, detail: 0xc4202c, accessoire: 'masque' },
+  { id: 'pirate', nom: 'Pirate', prix: 450, haut: 0x7a1f24, pantalon: 0x2a1f18, chaussure: 0x140f0c, detail: 0xd8a520, accessoire: 'chapeau' },
+  { id: 'chevalier', nom: 'Chevalier', prix: 700, haut: 0x9aa4b2, pantalon: 0x555c68, chaussure: 0x6a7078, detail: 0xc4202c, metal: .85, accessoire: 'heaume', cape: 0x9c1c28 },
+  { id: 'espace', nom: 'Astronaute', prix: 900, haut: 0xeef1f5, pantalon: 0xdfe3ea, chaussure: 0x9aa4b2, detail: 0x2f7de0, accessoire: 'casque' },
+  { id: 'heros', nom: 'Super héros', prix: 1000, haut: 0x1f4fc4, pantalon: 0x1a2f78, chaussure: 0xc4202c, detail: 0xffd23f, cape: 0xd3202f }
 ];
 export const PIOCHES = [
   { id: 'base', nom: 'Pioche', prix: 0 },
@@ -25,7 +30,7 @@ export const DEFIS = [
   { id: 'victoires', texte: n => `Gagner ${n} partie(s)`, base: 1, prix: 200 }
 ];
 const CLE = 'dernier-cercle-profil';
-const neuf = () => ({ niveau: 1, xp: 0, pieces: 0, defis: {}, objets: ['classique', 'base'], tenue: 'classique', pioche: 'base', perso: 'Malek' });
+const neuf = () => ({ niveau: 1, xp: 0, pieces: 0, defis: {}, objets: ['classique', 'base'], tenue: 'classique', pioche: 'base', perso: 'Malek', pouvoir: 'saut' });
 
 export let profil = neuf();
 try { profil = { ...neuf(), ...JSON.parse(localStorage.getItem(CLE) || '{}') }; } catch { /* stockage indisponible */ }

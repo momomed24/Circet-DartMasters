@@ -10,7 +10,10 @@ import { activerSon, son } from './audio.js';
 import { portraitAmi } from './malek.js';
 import { AMIS, ami } from './amis.js';
 import { SOINS, CASES } from './objets.js';
-import { progresser, gagnerXp, profil, tenue } from './profil.js';
+import { garer } from './vehicules.js';
+import { POUVOIRS } from './pouvoirs.js';
+import { progresser, gagnerXp, profil, tenue, TENUES, PIOCHES } from './profil.js';
+import { reseau, MAX_JOUEURS } from './reseau.js';
 import { initEcrans, majProfil } from './boutique.js';
 
 const $ = id => document.getElementById(id);
@@ -22,11 +25,12 @@ const QUALITES = {
 const NOMS = 'Lynx,Vega,Zéphyr,Onyx,Braise,Cobalt,Mistral,Quartz,Nova,Faucon,Iris,Rocco,Saphir,Torrent,Kiwi,Pixel,Orage,Sirocco,Mango,Givre,Loutre,Comète,Titan,Bambou,Ronin,Pépite,Cactus,Nimbus,Falaise,Ambre,Brume,Cyclone,Delta,Écho,Flèche,Galet,Houx,Indigo,Jade,Koala,Lave,Météore,Nacre,Opale,Puma,Roc,Silex,Tonnerre,Ursa'.split(',');
 // rayon de la zone : [attente, durée de fermeture, rayon final]
 const PHASES = [[70, 45, 190], [45, 40, 105], [35, 30, 55], [25, 25, 22], [20, 25, 1]];
-let bus;
+let bus, equipe = false, envoi = 0;
 
 const canvas = $('vue');
 let renderer, scene, camera, monde, ciel, soleil, rayons, particules, construction, tempete, mats;
 let joueur, persos = [], zone, partie = false, pause = false, q, sel = -1, sac, ressources, bati = null, soin = null, piece = null, sol = [];
+let vehicules = [], conduite = null, pouvoir, recharger = 0, actif = 0;
 let recharge = 0, dernierT = 0, secousse = 0, message = { t: 0 };
 const temps = { value: 0 };
 const tmp = new THREE.Vector3(), visee = new THREE.Vector3(), droite = new THREE.Vector3(), HAUT = new THREE.Vector3(0, 1, 0);
@@ -51,12 +55,41 @@ function redimensionner() {
 }
 addEventListener('resize', redimensionner);
 
-function nouvellePartie() {
+const moiInfo = () => ({ nom: profil.perso, tenue: profil.tenue, pioche: profil.pioche });
+
+// tout ce qui doit être identique sur chaque appareil
+function creerConfig(joueurs, nbBots, equipe) {
+  const a = Math.random() * Math.PI * 2, decal = (Math.random() - .5) * 140, duree = 520 / 26;
+  const bots = [];
+  for (let i = 0; i < nbBots; i++) {
+    const [sx, sz] = SITES[i % SITES.length];
+    bots.push({ saut: 1.5 + Math.random() * (duree - 3), but: [sx + (Math.random() - .5) * 60, sz + (Math.random() - .5) * 60], pret: 8 + Math.random() * 14 });
+  }
+  return { joueurs, bots, equipe, bus: { a, decal } };
+}
+
+// petit panneau avec le prénom au-dessus des autres joueurs
+function etiquette(texte) {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 64;
+  const x = c.getContext('2d');
+  x.font = 'bold 40px system-ui'; x.textAlign = 'center'; x.lineWidth = 8; x.strokeStyle = '#000c'; x.fillStyle = '#7dff9a';
+  x.strokeText(texte, 128, 46); x.fillText(texte, 128, 46);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, fog: false, sizeAttenuation: false }));
+  s.scale.set(.16, .04, 1);
+  s.position.y = 2.5;
+  return s;
+}
+
+function nouvellePartie(config) {
   scene = new THREE.Scene();
   const tex = creerTextures();
   ciel = creerCiel(renderer, scene);
   soleil = creerSoleil(scene, q);
-  monde = new Monde(scene, tex, q);
+  // en ligne, tout le monde doit avoir les mêmes arbres
+  monde = new Monde(scene, tex, reseau.actif ? { ...q, arbres: 750 } : q);
   monde.temps = monde.temps || temps;
   mats = matsArmes(monde.mats.bois, tex);
   rayons = creerRayons(scene, q.rayons, temps);
@@ -68,29 +101,48 @@ function nouvellePartie() {
   zone = { x: 0, z: 0, r: 350, phase: 0, t: PHASES[0][0], ferme: false };
   sac = [{ type: 'soin', id: 'bandage', n: 3 }];
   ressources = 40; sel = -1; bati = null; recharge = 0; soin = null; piece = null; sol = [];
+  equipe = config.equipe; envoi = 0;
+  bus = new Bus(scene, config.bus);
+  vehicules = garer(scene);
+  conduite = null; recharger = 0; actif = 0;
+  pouvoir = POUVOIRS.find(p => p.id === profil.pouvoir) || POUVOIRS[0];
+  $('hud').classList.remove('auvolant', 'mort');
 
-  joueur = new Perso(scene, mats, 0xffb800, profil.perso);
-  bus = new Bus(scene);
+  persos = [];
+  const pris = new Map();
+  config.joueurs.forEach((j, i) => {
+    const habit = TENUES.find(t => t.id === j.tenue) || TENUES[0];
+    const p = new Perso(scene, mats, 0xffb800, j.nom, habit, PIOCHES.find(o => o.id === j.pioche) || PIOCHES[0]);
+    const nb = (pris.get(j.nom) || 0) + 1;
+    pris.set(j.nom, nb);
+    if (nb > 1) p.nom = j.nom + ' ' + nb;
+    p.humain = true;
+    persos.push(p);
+  });
+  joueur = persos[reseau.actif ? reseau.moi : 0];
+  // les amis qui ne sont pas joués par quelqu'un jouent aussi, puis des adversaires au hasard
+  const noms = [...AMIS.map(a => a.nom).filter(x => !pris.has(x) && x !== profil.perso), ...NOMS];
+  config.bots.forEach((c, i) => {
+    const b = new Perso(scene, mats, new THREE.Color().setHSL(i / config.bots.length, .55, .38), noms[i]);
+    b.equiper(['fusil', 'fusil', 'pompe', 'sniper'][i % 4]);
+    b.saut = c.saut;
+    b.but = new THREE.Vector2(...c.but);
+    b.reflexion = Math.random();
+    b.pret = c.pret; // le temps de s'équiper après l'atterrissage
+    persos.push(b);
+  });
+  persos.forEach((p, i) => {
+    p.id = i;
+    p.distant = reseau.actif && (p.humain ? p !== joueur : !reseau.hote);
+    p.bus = true; p.objet.visible = false;
+    p.pos.copy(bus.objet.position);
+    if (p.humain) {
+      if (!p.arme) p.equiper('pioche');
+      if (p !== joueur) p.objet.add(etiquette(p.nom));
+    }
+  });
   joueur.cap = Math.atan2(bus.dir.x, bus.dir.z);
   joueur.tangage = -.4;
-  joueur.equiper('pioche');
-  joueur.bus = true; joueur.pos.copy(bus.objet.position); joueur.objet.visible = false;
-  persos = [joueur];
-  const n = +$('nbBots').value;
-  // les amis non choisis jouent aussi, puis des adversaires au hasard
-  const noms = [...AMIS.map(a => a.nom).filter(x => x !== profil.perso), ...NOMS];
-  for (let i = 0; i < n; i++) {
-    const b = new Perso(scene, mats, new THREE.Color().setHSL(i / n, .55, .38), noms[i]);
-    b.equiper(['fusil', 'fusil', 'pompe', 'sniper'][i % 4]);
-    b.bus = true; b.objet.visible = false;
-    b.pos.copy(bus.objet.position);
-    b.saut = 1.5 + Math.random() * (bus.duree - 3);
-    const [sx, sz] = SITES[i % SITES.length];
-    b.but = new THREE.Vector2(sx + (Math.random() - .5) * 60, sz + (Math.random() - .5) * 60);
-    b.reflexion = Math.random();
-    b.pret = 8 + Math.random() * 14; // le temps de s'équiper après l'atterrissage
-    persos.push(b);
-  }
   $('fil').textContent = '';
   piecesPartie = 0;
   dire('Appuie sur SAUTER quand tu veux quitter le bus', bus.duree);
@@ -251,6 +303,9 @@ function action(nom, arg) {
     return;
   }
   if (joueur.bus || joueur.chute) return;
+  if (nom === 'sortir') return sortir();
+  if (nom === 'pouvoir') return utiliserPouvoir();
+  if (conduite) { if (nom === 'ouvrir') sortir(); return; }
   if (nom === 'arme') {             // 0 = pioche, puis les cases du sac
     const i = arg - 1;
     if (i < 0) equiper(-1);
@@ -262,12 +317,14 @@ function action(nom, arg) {
   } else if (nom === 'appui' && bati) {
     if (ressources < COUT) return dire('Pas assez de matériaux : utilise la pioche');
     const p = construction.poser(bati, joueur);
-    if (p) { ressources -= COUT; defi('constructions'); son('bati'); particules.emettre(p.mesh.position, 0x66aaff, 24, { vitesse: 3, gravite: 2 }); }
+    if (p) { reseau.envoyer({ t: 'bati', type: bati, p: joueur.pos.toArray(), cap: joueur.cap, tg: joueur.tangage }); ressources -= COUT; defi('constructions'); son('bati'); particules.emettre(p.mesh.position, 0x66aaff, 24, { vitesse: 3, gravite: 2 }); }
   } else if (nom === 'modifier' && piece) {
     construction.modifier(piece);
+    reseau.envoyer({ t: 'modif', cle: piece.cle });
     son('bati');
   } else if (nom === 'casser' && piece) {
     construction.detruire(piece);
+    reseau.envoyer({ t: 'casse', cle: piece.cle });
     piece = null;
     ressources += COUT / 2;
     son('choc');
@@ -277,13 +334,89 @@ function action(nom, arg) {
     document.exitPointerLock?.();
     if (!$('sac').hidden) majSac();
   } else if (nom === 'recharge') lancerRecharge();
-  else if (nom === 'ouvrir') ouvrir();
+  else if (nom === 'ouvrir') {
+    const v = !coffreProche() && !objetProche() && vehiculeProche();
+    if (v) { vueCap = v.cap; monter(v); } else ouvrir();
+  }
   else if (nom === 'soin') {
     // utilise le premier soin utile
     const i = sac.findIndex(o => o.type === 'soin' && (SOINS[o.id].vie ? joueur.vie : joueur.bouclier) < SOINS[o.id].plafond);
     if (i < 0) return dire('Aucun soin utile dans le sac');
     commencerSoin(i);
   }
+}
+
+const occupe = i => persos.some(p => p !== joueur && !p.mort && p.cible?.[8] === i);
+const vehiculeProche = () => vehicules.find((v, i) => !occupe(i) && Math.hypot(v.pos.x - joueur.pos.x, v.pos.z - joueur.pos.z) < v.d.rayon + 1.6 && Math.abs(v.pos.y - joueur.pos.y) < 2.5);
+
+function monter(v) {
+  conduite = v; bati = null; recharge = 0; soin = null;
+  construction.apercu(null);
+  $('lunette').style.display = 'none';
+  $('hud').classList.add('auvolant');
+  dire(`${v.d.nom} : joystick pour accélérer et tourner`, 3);
+  son('saut');
+}
+
+function sortir() {
+  if (!conduite) return;
+  const v = conduite;
+  conduite = null; v.v = 0;
+  joueur.descendre();
+  joueur.pos.set(v.pos.x + Math.cos(v.cap) * (v.d.rayon + .6), v.pos.y + .3, v.pos.z - Math.sin(v.cap) * (v.d.rayon + .6));
+  joueur.equiper(armeEnMain());
+  $('hud').classList.remove('auvolant');
+  majInventaire();
+}
+
+function utiliserPouvoir() {
+  const p = pouvoir;
+  if (recharger > 0) return dire(`${p.nom} : encore ${Math.ceil(recharger)} s`, 1);
+  if (conduite) return dire('Descends d\'abord du véhicule');
+  if (p.id === 'saut') { joueur.vy = 17; joueur.auSol = false; }
+  else if (p.id === 'eclair') {
+    for (let i = 0; i < 28; i++) {
+      joueur.pos.x += Math.sin(joueur.cap) * .5; joueur.pos.z += Math.cos(joueur.cap) * .5;
+      joueur.pos.y = Math.max(joueur.pos.y, hauteurTerrain(joueur.pos.x, joueur.pos.z));
+      monde.collision(joueur.pos);
+    }
+  } else if (p.id === 'dome') joueur.bouclier = Math.min(100, joueur.bouclier + 50);
+  else if (p.id === 'soin') joueur.vie = Math.min(100, joueur.vie + 50);
+  recharger = p.attente; actif = p.duree;
+  son('soin');
+  particules.emettre(tmp.copy(joueur.pos).setY(joueur.pos.y + 1), p.couleur, 80, { vitesse: 3, vie: .9, gravite: -2, taille: .22 });
+  dire(p.nom + ' !', 1.5);
+}
+
+// dégâts aux adversaires percutés
+function percuter(v, dt) {
+  for (const b of persos) {
+    if (b === joueur || b.mort || b.bus) continue;
+    b.choc = (b.choc || 0) - dt;
+    if (b.choc > 0 || Math.abs(v.v) < 7 || Math.hypot(b.pos.x - v.pos.x, b.pos.z - v.pos.z) > v.d.rayon + .6 || Math.abs(b.pos.y - v.pos.y) > 2) continue;
+    b.choc = 1;
+    b.vy = 7; b.auSol = false;
+    son('choc');
+    frapper(b, Math.abs(v.v) * 2.2, joueur);
+    v.v *= .75;
+  }
+}
+
+function majConduite(dt) {
+  const v = conduite;
+  const [mx, my] = controles.direction();
+  v.rouler(monde, dt, my, mx);
+  joueur.asseoir(v, dt);
+  percuter(v, dt);
+  // la caméra se replace derrière le véhicule quand on ne glisse pas l'écran
+  let ecart = Math.atan2(Math.sin(v.cap - vueCap), Math.cos(v.cap - vueCap));
+  vueCap += ecart * Math.min(1, dt * 3);
+  camera.fov += (74 - camera.fov) * Math.min(1, dt * 5);
+  camera.updateProjectionMatrix();
+  visee.set(Math.sin(vueCap) * .97, -.24, Math.cos(vueCap) * .97).normalize();
+  const pivot = new THREE.Vector3(v.pos.x, v.pos.y + 2.1, v.pos.z), recul = visee.clone().negate();
+  camera.position.copy(pivot).addScaledVector(recul, Math.max(1.5, monde.rayon(pivot, recul, 8).t - .3));
+  camera.lookAt(tmp.copy(camera.position).add(visee));
 }
 
 function lancerRecharge() {
@@ -297,6 +430,7 @@ function ouvrir() {
   if (!c) { const x = objetProche(); if (x) ramasser(x); return; }
   c.ouvert = true;
   scene.remove(c.objet);
+  reseau.envoyer({ t: 'coffre', i: monde.coffres.indexOf(c) });
   defi('coffres');
   // chaque coffre : une arme (de préférence nouvelle) et deux soins
   const hasard = l => l[Math.floor(Math.random() * l.length)];
@@ -320,7 +454,9 @@ function ouvrir() {
 function toucher(o, d, p) {
   let mieux = null;
   for (const [h, r, tete] of [[1.69, .2, true], [1.2, .4, false], [.55, .34, false]]) {
-    tmp.set(p.pos.x, p.pos.y + h * p.taille, p.pos.z).sub(o);
+    // assis, le corps est plus bas
+    const assise = p.assis ? p.siege - .94 * p.taille : 0;
+    tmp.set(p.pos.x, p.pos.y + h * p.taille + assise, p.pos.z).sub(o);
     const t = tmp.dot(d);
     if (t > 0 && tmp.lengthSq() - t * t < r * r && (!mieux || t < mieux.t)) mieux = { t, tete };
   }
@@ -329,27 +465,138 @@ function toucher(o, d, p) {
 
 function frapper(cible, degats, auteur) {
   if (cible.mort) return;
+  if (equipe && cible.humain && auteur?.humain) return;   // pas de tirs entre nous
+  if (cible.distant) {                                     // c'est son appareil qui applique les dégâts
+    const m = { t: 'hit', c: cible.id, d: degats, a: auteur?.id ?? -1 };
+    if (reseau.hote) reseau.envoyerA(cible.id, m); else reseau.envoyer(m);
+    return;
+  }
   cible.blesser(degats);
   cible.agresseur = auteur;
   if (cible === joueur) { $('degats').style.opacity = .8; secousse = .15; }
   if (cible.mort) eliminer(cible, auteur);
 }
 
-function eliminer(p, auteur) {
+function eliminer(p, auteur, recu = false) {
+  if (p.parti) return;
+  p.parti = true; p.mort = true; p.vie = 0;
+  if (reseau.actif && !recu) reseau.envoyer({ t: 'mort', id: p.id, a: auteur?.id ?? -1 });
   particules.emettre(tmp.copy(p.pos).setY(p.pos.y + 1), 0x55ccff, 70, { vitesse: 2.5, vie: 1.4, gravite: -2 });
-  if (p !== joueur) scene.remove(p.objet);
+  scene.remove(p.objet);
   if (auteur) {
     auteur.elims++;
     annoncer(`${auteur.nom} ➤ ${p.nom}`);
     if (auteur === joueur) { defi('elims'); ressources += 30; dire('Élimination !'); }
   } else annoncer(`${p.nom} a été emporté`);
   const vivants = persos.filter(x => !x.mort);
-  if (p === joueur) finir(false, vivants.length + 1);
-  else if (vivants.length === 1 && !joueur.mort) finir(true, 1);
+  if (p === joueur) {
+    joueur.place = vivants.length + 1;
+    if (!reseau.actif) return finir(false, joueur.place);
+    // en ligne on reste pour regarder les autres
+    if (conduite) { conduite.v = 0; conduite = null; }
+    construction.apercu(null);
+    $('lunette').style.display = 'none';
+    $('hud').classList.add('mort');
+    $('sac').hidden = true;
+    dire('Éliminé ! Tu regardes les autres.', 6);
+  } else if (!reseau.actif && vivants.length === 1 && !joueur.mort) finir(true, 1);
+  if (reseau.actif && reseau.hote) verifierFin();
 }
 
+// l'hôte décide de la fin de la partie en ligne
+function verifierFin() {
+  if (!partie) return;
+  const vivants = persos.filter(x => !x.mort), humains = vivants.filter(x => x.humain);
+  const fini = !humains.length || (equipe ? vivants.length === humains.length : vivants.length === 1);
+  if (!fini) return;
+  const gagnants = equipe && humains.length ? persos.filter(x => x.humain).map(x => x.id) : vivants.map(x => x.id);
+  reseau.envoyer({ t: 'fin', g: gagnants });
+  terminer(gagnants);
+}
+function terminer(gagnants) {
+  if (!partie) return;
+  reseau.enPartie = false;
+  const victoire = gagnants.includes(joueur.id);
+  finir(victoire, victoire ? 1 : joueur.place || 2);
+}
+
+// ---- échanges réseau
+const arrondi = v => Math.round(v * 100) / 100;
+function paquet(p) {
+  const moi = p === joueur;
+  const drapeaux = (p.bus ? 1 : 0) | (p.chute ? 2 : 0) | (p.libre ? 4 : 0) | (p.auSol ? 8 : 0) | (p.fantome ? 16 : 0);
+  const veh = moi ? vehicules.indexOf(conduite) : p.assis ? p.cible?.[8] ?? -1 : -1;
+  return [p.id, arrondi(p.pos.x), arrondi(p.pos.y), arrondi(p.pos.z), arrondi(p.cap), arrondi(p.tangage), drapeaux, p.arme, veh, Math.ceil(p.vie), Math.ceil(p.bouclier)];
+}
+const etatVehicule = i => { const v = vehicules[i]; return [i, arrondi(v.pos.x), arrondi(v.pos.y), arrondi(v.pos.z), arrondi(v.cap), arrondi(v.v)]; };
+function placerVehicule([i, x, y, z, cap, vitesse]) {
+  const v = vehicules[i];
+  if (v === conduite) return;
+  v.pos.set(x, y, z); v.cap = cap; v.v = vitesse;
+  v.placer(.066);
+}
+
+function synchroniser(dt) {
+  if ((envoi -= dt) > 0) return;
+  envoi = .075;
+  if (!reseau.hote) {
+    if (!joueur.mort) reseau.envoyer({ t: 'moi', p: paquet(joueur), v: conduite ? etatVehicule(vehicules.indexOf(conduite)) : 0 });
+    return;
+  }
+  const conduits = new Set(persos.filter(p => !p.mort).map(p => (p === joueur ? vehicules.indexOf(conduite) : p.cible?.[8] ?? -1)).filter(i => i >= 0));
+  reseau.envoyer({
+    t: 'monde', j: persos.filter(p => !p.mort).map(paquet), bus: arrondi(bus.t),
+    z: [zone.x, zone.z, zone.r, zone.phase, zone.t, zone.ferme], v: [...conduits].map(etatVehicule)
+  });
+}
+
+const pieceDe = cle => construction?.pieces.get(cle);
+reseau.surMessage = (m, de) => {
+  if (!partie || !scene) return;
+  // l'hôte retransmet aux autres ce qu'un joueur a fait
+  if (reseau.hote && ['tir', 'coffre', 'bati', 'modif', 'casse', 'abime', 'arbre', 'mort'].includes(m.t)) reseau.envoyer(m, de);
+  if (m.t === 'moi') {
+    const p = persos[de];
+    if (p && !p.mort) { p.recevoir(m.p); if (m.v) placerVehicule(m.v); }
+  } else if (m.t === 'monde') {
+    for (const d of m.j) { const p = persos[d[0]]; if (p !== joueur && !p.mort) p.recevoir(d); }
+    for (const v of m.v) placerVehicule(v);
+    if (Math.abs(bus.t - m.bus) > .3) bus.t = m.bus;
+    const [x, z, r, phase, t, ferme] = m.z;
+    if (ferme && !zone.ferme) dire('La tempête se referme !', 3);
+    Object.assign(zone, { x, z, r, phase, t, ferme });
+  } else if (m.t === 'hit') {
+    const p = persos[m.c];
+    if (!p) return;
+    if (reseau.hote && p.distant) reseau.envoyerA(p.id, m);
+    else if (!p.distant) frapper(p, m.d, persos[m.a]);
+  } else if (m.t === 'mort') {
+    const p = persos[m.id];
+    if (p) eliminer(p, persos[m.a], true);
+  } else if (m.t === 'tir') {
+    const p = persos[m.s];
+    if (p && !p.mort) tirer(p, new THREE.Vector3(...m.o), new THREE.Vector3(...m.d), m.w, 1, true);
+  } else if (m.t === 'coffre') {
+    const c = monde.coffres[m.i];
+    if (c && !c.ouvert) { c.ouvert = true; scene.remove(c.objet); }
+  } else if (m.t === 'bati') construction.poser(m.type, { pos: new THREE.Vector3(...m.p), cap: m.cap, tangage: m.tg });
+  else if (m.t === 'modif') { if (pieceDe(m.cle)) construction.modifier(pieceDe(m.cle)); }
+  else if (m.t === 'casse') { if (pieceDe(m.cle)) construction.detruire(pieceDe(m.cle)); }
+  else if (m.t === 'abime') { if (pieceDe(m.cle)) construction.abimer(pieceDe(m.cle), m.d); }
+  else if (m.t === 'arbre') {
+    const c = monde.parId[m.i];
+    if (c && !c.retire && (c.pv -= m.d) <= 0) monde.retirerCylindre(c);
+  } else if (m.t === 'fin') terminer(m.g);
+};
+reseau.surQuitte = i => {
+  const p = persos[i];
+  if (partie && p && !p.mort) eliminer(p, null);
+};
+
 // Tir depuis l'origine o dans la direction d
-function tirer(perso, o, d, id, precision) {
+function tirer(perso, o, d, id, precision, visuel = false) {
+  // le tireur prévient les autres appareils
+  if (reseau.actif && !visuel) reseau.envoyer({ t: 'tir', s: perso.id, o: o.toArray().map(arrondi), d: d.toArray().map(v => Math.round(v * 1000) / 1000), w: id });
   const a = ARMES[id], depart = tmp.set(perso.pos.x, perso.pos.y + 1.3 * perso.taille, perso.pos.z).addScaledVector(d, .9).clone();
   const vol = perso === joueur ? 1 : Math.max(0, 1 - perso.pos.distanceTo(joueur.pos) / 90) * .7;
   son(id === 'pioche' ? 'choc' : 'tir', vol);
@@ -375,13 +622,14 @@ function tirer(perso, o, d, id, precision) {
     if (cible) {
       touche = true;
       particules.emettre(impact, cible.p.bouclier > 0 ? 0x44bbff : 0xff5544, cible.tete ? 16 : 7, { vie: .4 });
-      frapper(cible.p, a.degats * (cible.tete && id !== 'pioche' ? 1.8 : 1), perso);
-    } else if (best < a.portee) {
+      if (!visuel) frapper(cible.p, a.degats * (cible.tete && id !== 'pioche' ? 1.8 : 1), perso);
+    } else if (best < a.portee && !visuel) {
       const obj = mur.objet;
       particules.emettre(impact, obj?.type === 'bois' ? 0xc08850 : 0xbbbbbb, 5, { vitesse: 2.5, vie: .35, taille: .12 });
-      if (obj?.piece) construction.abimer(obj.piece, a.degats);
+      if (obj?.piece) { reseau.envoyer({ t: 'abime', cle: obj.piece.cle, d: a.degats }); construction.abimer(obj.piece, a.degats); }
       else if (obj?.type) {
         obj.pv -= a.degats;
+        reseau.envoyer({ t: 'arbre', i: obj.id, d: a.degats });
         if (perso === joueur && id === 'pioche') {
           const gain = obj.type === 'bois' ? 12 : 10;
           ressources += gain;
@@ -402,6 +650,7 @@ function tirer(perso, o, d, id, precision) {
 }
 
 // dans le bus : caméra libre autour de lui
+let vueCap = 0;
 function majDansBus() {
   joueur.pos.copy(bus.objet.position);
   visee.set(Math.sin(joueur.cap) * Math.cos(joueur.tangage), Math.sin(joueur.tangage), Math.cos(joueur.cap) * Math.cos(joueur.tangage));
@@ -413,15 +662,31 @@ function majDansBus() {
   if (bus.fini) sauter(joueur);
 }
 
+// après son élimination en ligne : caméra derrière un joueur encore debout
+function majSpectateur() {
+  const c = persos.find(p => p.humain && !p.mort) || persos.find(p => !p.mort);
+  controles.regardX = controles.regardY = 0;
+  if (!c) return;
+  joueur.pos.copy(c.pos);
+  camera.position.set(c.pos.x - Math.sin(c.cap) * 7, c.pos.y + 4, c.pos.z - Math.cos(c.cap) * 7);
+  camera.lookAt(tmp.set(c.pos.x, c.pos.y + 1.4, c.pos.z));
+}
+
 function majJoueur(dt) {
+  if (joueur.mort) return majSpectateur();
   const sensi = controles.sensibilite() * (camera.fov / 68);
   joueur.cap -= controles.regardX * sensi;
   joueur.tangage = THREE.MathUtils.clamp(joueur.tangage - controles.regardY * sensi, -1.2, 1.1);
+  if (conduite) vueCap -= controles.regardX * sensi;
   controles.regardX = controles.regardY = 0;
+  recharger = Math.max(0, recharger - dt);
+  actif = Math.max(0, actif - dt);
+  joueur.fantome = pouvoir.id === 'fantome' && actif > 0;
   if (joueur.bus) return majDansBus();
+  if (conduite) { controles.saut = false; return majConduite(dt); }
 
   const [mx, my] = controles.direction();
-  const vit = joueur.chute ? (joueur.libre ? 24 : 18) : controles.viser ? 4 : 8;
+  const vit = joueur.chute ? (joueur.libre ? 24 : 18) : controles.viser ? 4 : pouvoir.id === 'turbo' && actif > 0 ? 15 : 8;
   const sin = Math.sin(joueur.cap), cos = Math.cos(joueur.cap);
   if (controles.saut && joueur.chute) action('sauter');
   else if (controles.saut && joueur.auSol) { joueur.vy = 8.5; joueur.auSol = false; son('saut'); }
@@ -448,7 +713,7 @@ function majJoueur(dt) {
   camera.position.copy(pivot).addScaledVector(recul, libre);
   camera.lookAt(tmp.copy(camera.position).add(visee));
   if (secousse > 0) { secousse -= dt; camera.position.x += (Math.random() - .5) * secousse; camera.position.y += (Math.random() - .5) * secousse; }
-  joueur.objet.visible = !(zoom > 2);
+  joueur.objet.visible = !(zoom > 2) && !(pouvoir.id === 'fantome' && actif > 0 && Math.sin(temps.value * 30) > -.6);
   $('lunette').style.display = zoom > 2 ? 'block' : 'none';
 
   joueur.attente -= dt;
@@ -496,6 +761,7 @@ function majBot(b, dt) {
     let mieux = b.arme === 'sniper' ? 70 : 45;
     for (const p of persos) {
       if (b.pret > 0) break;
+      if (p.fantome) continue;
       if (p === b || p.mort || p.chute || p.bus) continue;
       const d = p.pos.distanceTo(b.pos) * (p === b.agresseur ? .5 : 1);
       if (d >= mieux) continue;
@@ -513,7 +779,8 @@ function majBot(b, dt) {
     b.cote = Math.random() < .5 ? -1 : 1;
   }
   let vx = 0, vz = 0;
-  const c = b.cible && !b.cible.mort ? b.cible : null;
+  const cache = b.cible?.fantome;
+  const c = b.cible && !b.cible.mort && !cache ? b.cible : null;
   if (c) {
     b.cap = Math.atan2(c.pos.x - b.pos.x, c.pos.z - b.pos.z);
     const d = dist(c.pos.x, c.pos.z);
@@ -550,8 +817,9 @@ function majBot(b, dt) {
 
 function majZone(dt) {
   const ph = PHASES[zone.phase];
-  if (bus.fini) zone.t -= dt;
-  if (ph) {
+  const mene = !reseau.actif || reseau.hote;   // l'hôte fait avancer la tempête
+  if (bus.fini && mene) zone.t -= dt;
+  if (ph && mene) {
     if (!zone.ferme && zone.t <= 0) {
       zone.ferme = true; zone.t = ph[1];
       zone.de = { x: zone.x, z: zone.z, r: zone.r };
@@ -571,7 +839,7 @@ function majZone(dt) {
   tempete.scale.set(zone.r, 1, zone.r);
   const degats = (1 + zone.phase * 2) * dt;
   for (const p of persos) {
-    if (p.mort || p.bus || p.chute || Math.hypot(p.pos.x - zone.x, p.pos.z - zone.z) <= zone.r) continue;
+    if (p.mort || p.distant || p.bus || p.chute || Math.hypot(p.pos.x - zone.x, p.pos.z - zone.z) <= zone.r) continue;
     p.blesser(degats, true);
     if (p.mort) eliminer(p, null);
   }
@@ -608,8 +876,12 @@ function majHUD(dt) {
     carte.stroke(); carte.setLineDash([]);
     carte.fillStyle = '#ff5a3c'; carte.fillRect(u(bus.objet.position.x) - 6, u(bus.objet.position.z) - 6, 12, 12);
   }
+  carte.fillStyle = '#5ad1ff';
+  for (const v of vehicules) carte.fillRect(u(v.pos.x) - 2.5, u(v.pos.z) - 2.5, 5, 5);
   carte.fillStyle = '#ffd23f';
   for (const c of monde.coffres) if (!c.ouvert) carte.fillRect(u(c.x) - 1, u(c.z) - 1, 2.5, 2.5);
+  carte.fillStyle = '#3dff70';
+  for (const p of persos) if (p.humain && p !== joueur && !p.mort) { carte.beginPath(); carte.arc(u(p.pos.x), u(p.pos.z), 6, 0, 7); carte.fill(); }
   carte.save();
   carte.translate(u(joueur.pos.x), u(joueur.pos.z));
   carte.rotate(Math.PI - joueur.cap);
@@ -623,7 +895,11 @@ function majHUD(dt) {
   $('vie').style.width = joueur.vie + '%'; $('tVie').textContent = Math.ceil(joueur.vie);
   $('bouclier').style.width = joueur.bouclier + '%'; $('tBouclier').textContent = Math.ceil(joueur.bouclier);
   $('ressources').textContent = `🪵 ${ressources}`;
-  $('bAction').hidden = !coffreProche() && !objetProche();
+  $('bAction').hidden = !!conduite || joueur.chute || joueur.bus || (!coffreProche() && !objetProche() && !vehiculeProche());
+  $('bSortir').hidden = !conduite;
+  const bp = $('bPouvoir');
+  bp.textContent = recharger > 0 ? Math.ceil(recharger) : pouvoir.icone;
+  bp.classList.toggle('actif', actif > 0);
   $('bModifier').hidden = $('bCasser').hidden = !piece || joueur.chute || joueur.bus;
   for (const x of sol) x.m.rotation.y += dt * 2;
   $('degats').style.opacity = Math.max(0, $('degats').style.opacity - dt * 2);
@@ -635,14 +911,18 @@ function avancer(dt) {
   bus.maj(dt);
   majZone(dt);
   if (partie) majJoueur(dt);
-  for (const p of persos) if (p !== joueur && !p.mort && partie) majBot(p, dt);
+  for (const p of persos) {
+    if (p === joueur || p.mort || !partie) continue;
+    if (p.distant) p.pantin(dt, vehicules); else majBot(p, dt);
+  }
+  if (reseau.actif && partie) synchroniser(dt);
 }
 
 function boucle(t) {
   requestAnimationFrame(boucle);
   const dt = Math.min(.05, (t - dernierT) / 1000 || 0);
   dernierT = t;
-  if (pause || !scene) return;
+  if ((pause && !reseau.actif) || !scene) return;
   if (partie) avancer(dt); else temps.value += dt;
   monde.temps.value = temps.value;
   particules.maj();
@@ -655,8 +935,9 @@ function boucle(t) {
     tmp.set(joueur.pos.x + (Math.random() - .5) * 30, joueur.pos.y + Math.random() * 5, joueur.pos.z + (Math.random() - .5) * 30);
     particules.emettre(tmp, 0xffdf90, 1, { vitesse: .35, vie: 3.5, taille: .07, gravite: 0 });
   }
-  for (const p of persos) if (p !== joueur) p.objet.visible = !p.bus && !p.mort && p.pos.distanceToSquared(camera.position) < (p.chute ? 180 : 110) ** 2;
+  for (const p of persos) if (p !== joueur) p.objet.visible = !p.bus && !p.mort && !(p.fantome && !p.humain) && p.pos.distanceToSquared(camera.position) < (p.humain ? 500 : p.chute ? 180 : 110) ** 2;
   monde.visibilite(camera.position);
+  for (const v of vehicules) v.objet.visible = v.pos.distanceToSquared(camera.position) < 190 ** 2;
   majHUD(dt);
   renderer.render(scene, camera);
 }
@@ -667,7 +948,7 @@ function mettrePause() {
   document.exitPointerLock?.();
   $('menu').hidden = false;
   $('reprendre').hidden = false;
-  $('jouer').textContent = 'RECOMMENCER';
+  $('jouer').textContent = reseau.actif ? 'QUITTER LA PARTIE' : 'RECOMMENCER';
 }
 
 function finir(victoire, place) {
@@ -687,26 +968,83 @@ function finir(victoire, place) {
   $('hud').hidden = true;
   $('menu').hidden = false;
   $('reprendre').hidden = true;
+  if (reseau.actif) {   // retour au salon pour la revanche
+    $('menu').hidden = true;
+    $('enligne').hidden = false;
+    $('etatReseau').textContent = $('resultat').textContent;
+  }
 }
 
-$('jouer').addEventListener('click', () => {
-  activerSon();
+function pleinEcran() {
   if (matchMedia('(pointer: coarse)').matches) {
     document.documentElement.requestFullscreen?.().then(() => screen.orientation?.lock?.('landscape')).catch(() => {});
   }
-  // la qualité graphique demande un nouveau moteur de rendu
-  if (renderer && q !== QUALITES[$('qualite').value]) { sessionStorage.setItem('qualite', $('qualite').value); location.reload(); return; }
+}
+
+function demarrer(config) {
   if (!renderer) initialiser();
-  $('menu').hidden = true;
+  for (const id of ['menu', 'enligne', 'boutique', 'defis', 'sac']) $(id).hidden = true;
   $('hud').hidden = false;
   partie = true; pause = false;
   controles.viser = false;
   $('bViser').classList.remove('actif');
-  nouvellePartie();
+  nouvellePartie(config);
   dessinerFond();
+}
+
+$('jouer').addEventListener('click', () => {
+  if (reseau.actif) return location.reload();
+  activerSon();
+  pleinEcran();
+  // la qualité graphique demande un nouveau moteur de rendu
+  if (renderer && q !== QUALITES[$('qualite').value]) { sessionStorage.setItem('qualite', $('qualite').value); location.reload(); return; }
+  demarrer(creerConfig([moiInfo()], +$('nbBots').value, false));
 });
+
+// ---- salon en ligne
+const etatReseau = t => { $('etatReseau').textContent = t; };
+function connecter(promesse) {
+  activerSon();
+  pleinEcran();
+  etatReseau('Connexion…');
+  $('creer').disabled = $('rejoindre').disabled = true;
+  promesse.then(() => etatReseau('')).catch(e => { etatReseau(e.message); $('creer').disabled = $('rejoindre').disabled = false; });
+}
+$('ouvrirEnLigne').addEventListener('click', () => { $('menu').hidden = true; $('enligne').hidden = false; });
+$('creer').addEventListener('click', () => connecter(reseau.creer(moiInfo())));
+$('rejoindre').addEventListener('click', () => {
+  if ($('codeSaisi').value.trim().length < 6) return etatReseau('Le code fait 6 caractères.');
+  connecter(reseau.rejoindre($('codeSaisi').value, moiInfo()));
+});
+$('quitterEnLigne').addEventListener('click', () => {
+  if (reseau.actif) return location.reload();
+  $('enligne').hidden = true; $('menu').hidden = false;
+});
+$('equipe').addEventListener('change', () => { reseau.equipe = $('equipe').value === '1'; reseau.annoncerSalon(); });
+$('lancer').addEventListener('click', () => {
+  const config = creerConfig(reseau.liste(), +$('botsEnLigne').value, reseau.equipe);
+  reseau.lancer(config);
+  demarrer(config);
+});
+reseau.surSalon = (liste, ensemble) => {
+  $('entree').hidden = true;
+  $('salon').hidden = false;
+  $('code').textContent = reseau.code;
+  $('presents').replaceChildren(...liste.map(j => Object.assign(document.createElement('li'), { textContent: j.nom })));
+  $('reglages').hidden = !reseau.hote;
+  $('attente').textContent = reseau.hote ? `${liste.length} / ${MAX_JOUEURS} joueurs` : `En attente de l'hôte… (${ensemble ? 'tous ensemble' : 'chacun pour soi'})`;
+};
+reseau.surDepart = demarrer;
+reseau.surFerme = raison => {
+  if (reseau.fermee) return;
+  reseau.fermee = true; reseau.actif = false; partie = false;
+  $('hud').hidden = true; $('menu').hidden = true; $('enligne').hidden = false;
+  $('salon').hidden = true; $('entree').hidden = true;
+  etatReseau(raison + ' Touche « Retour » pour recommencer.');
+  $('quitterEnLigne').onclick = () => location.reload();
+};
 $('reprendre').addEventListener('click', () => { pause = false; $('menu').hidden = true; });
-document.addEventListener('visibilitychange', () => { if (document.hidden && partie && !pause) mettrePause(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && partie && !pause && !reseau.actif) mettrePause(); });
 const memo = sessionStorage.getItem('qualite');
 if (memo) $('qualite').value = memo;
 requestAnimationFrame(boucle);
@@ -719,4 +1057,4 @@ $('fermerSac').addEventListener('click', () => { $('sac').hidden = true; });
 majPortrait();
 initEcrans(majPortrait);
 // accès pour les tests automatiques
-window.jeu = { get etat() { return { partie, joueur, persos, monde, zone, sac, sel, construction, piece, ressources, renderer, bus }; }, avancer, action };
+window.jeu = { get etat() { return { partie, joueur, persos, monde, zone, vehicules, conduite, sac, sel, construction, piece, ressources, renderer, bus }; }, avancer, action };

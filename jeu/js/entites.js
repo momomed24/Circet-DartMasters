@@ -74,8 +74,47 @@ function teteBot(peau, cheveux) {
   return g;
 }
 
+// casques, chapeaux, cape et masque des tenues
+function accessoire(corps, t, k) {
+  const g = new THREE.Group();
+  g.scale.setScalar(.6 * k);
+  corps.cou.add(g);
+  const std = (color, extra) => new THREE.MeshStandardMaterial({ color, roughness: .45, ...extra });
+  const m = (geo, mat, x, y, z, parent = g) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.castShadow = true; parent.add(o); return o; };
+  const dome = (r, angle) => new THREE.SphereGeometry(r, 24, 14, 0, Math.PI * 2, 0, angle);
+  if (t.accessoire === 'casque') {            // astronaute : bulle transparente
+    m(new THREE.SphereGeometry(.44, 28, 20), new THREE.MeshPhysicalMaterial({ color: 0xbfe4ff, transparent: true, opacity: .22, roughness: .02, metalness: .4, clearcoat: 1, depthWrite: false }), 0, .02, 0).castShadow = false;
+    m(new THREE.TorusGeometry(.27, .055, 10, 28), std(0xdfe4ea, { metalness: .7 }), 0, -.34, 0).rotation.x = Math.PI / 2;
+    m(new THREE.BoxGeometry(.34, .42, .18), std(0xdfe4ea), 0, .3, -.21, corps.buste);
+  } else if (t.accessoire === 'heaume') {     // chevalier
+    const acier = std(0xaeb6c2, { metalness: .9, roughness: .3 });
+    m(dome(.31, Math.PI * .42), acier, 0, .06, -.01);
+    m(new THREE.CylinderGeometry(.31, .3, .22, 24, 1, true, Math.PI * .35, Math.PI * 1.3), std(0xaeb6c2, { metalness: .9, side: THREE.DoubleSide }), 0, -.02, -.01);
+    m(new THREE.BoxGeometry(.06, .24, .42), std(0xc4202c), 0, .39, -.05);
+  } else if (t.accessoire === 'chapeau') {    // pirate
+    const feutre = std(0x161313, { roughness: .85 });
+    m(new THREE.CylinderGeometry(.43, .43, .035, 28), feutre, 0, .23, -.02);
+    m(dome(.27, Math.PI * .5), feutre, 0, .23, -.02);
+    m(new THREE.TorusGeometry(.27, .025, 8, 28), std(0xd8a520, { metalness: .8 }), 0, .26, -.02).rotation.x = Math.PI / 2;
+  } else if (t.accessoire === 'masque') {     // ninja
+    const toile = std(t.haut, { roughness: .9, side: THREE.DoubleSide });
+    m(new THREE.CylinderGeometry(.25, .18, .2, 24, 1, true), toile, 0, -.15, .012);
+    m(new THREE.TorusGeometry(.245, .03, 8, 28), std(t.detail), 0, .15, -.005).rotation.x = Math.PI / 2 - .25;
+  }
+  if (t.cape) {
+    const forme = new THREE.PlaneGeometry(.5, .95, 1, 6), p = forme.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const bas = .5 - p.getY(i) / .95;
+      p.setX(i, p.getX(i) * (.8 + bas * .6));
+      p.setZ(i, -bas * bas * .22);
+    }
+    forme.computeVertexNormals();
+    m(forme, std(t.cape, { side: THREE.DoubleSide, roughness: .6 }), 0, .02, -.16, corps.buste);
+  }
+}
+
 export class Perso {
-  constructor(scene, mats, couleur, nom, habit) {
+  constructor(scene, mats, couleur, nom, habit, outil) {
     this.nom = nom;
     this.mats = mats;
     this.pos = new THREE.Vector3();
@@ -89,7 +128,7 @@ export class Perso {
     // le joueur porte la tenue choisie ; « Classique » garde les vêtements du personnage
     const choisie = heros ? habit || tenue() : null;
     const t = choisie && choisie.id !== 'classique' ? choisie : def;
-    if (heros) this.mats = { ...mats, pioche: matsPioche(pioche()) };
+    if (heros) this.mats = { ...mats, pioche: matsPioche(outil || pioche()) };
     if (t) couleur = t.detail;
     const std = (color, roughness = .8) => new THREE.MeshStandardMaterial({ color, roughness });
     const hasard = liste => liste[Math.floor(Math.random() * liste.length)];
@@ -113,12 +152,26 @@ export class Perso {
     g.scale.setScalar(this.taille);
     if (def?.fille) { g.scale.x *= .93; g.scale.z *= .93; }
     this.main = this.corps.prise;
+    if (choisie?.accessoire) accessoire(this.corps, choisie, tete.scale.x / .6);
     this.aile = new THREE.Mesh(G.aile, new THREE.MeshPhysicalMaterial({ color: couleur, side: THREE.DoubleSide, clearcoat: 1, roughness: .25 }));
     this.aile.position.y = 2.75;
     this.aile.castShadow = true;
     g.add(this.aile);
     scene.add(g);
   }
+
+  // place le personnage sur son siège
+  asseoir(v, dt) {
+    v.assise(this.pos);
+    this.assis = v.type; this.siege = v.d.siege; this.auSol = true; this.chute = false; this.libre = false; this.vy = 0;
+    this.cap = v.cap; this.tangage = 0;
+    animer(this.corps, dt, { vit: 0, avant: 1, cote: 0, auSol: true, assis: v.type, tangage: 0 });
+    this.main.visible = false; this.aile.visible = false;
+    this.objet.position.copy(this.pos);
+    this.objet.position.y += v.d.siege - .94 * this.taille;
+    this.objet.rotation.set(0, v.cap, 0);
+  }
+  descendre() { this.assis = null; this.main.visible = true; }
 
   equiper(id) {
     this.arme = id;
@@ -154,6 +207,10 @@ export class Perso {
       this.pos.y = sol; this.vy = 0; this.auSol = true; this.chute = false; this.libre = false;
     } else this.auSol = false;
 
+    this.dessiner(dt, ax, az);
+  }
+
+  dessiner(dt, ax, az) {
     // l'animation suit le déplacement réel : pas de jambes qui pédalent contre un mur
     const vx = (this.pos.x - ax) / (dt || 1), vz = (this.pos.z - az) / (dt || 1), v = Math.hypot(vx, vz);
     const sin = Math.sin(this.cap), cos = Math.cos(this.cap);
@@ -166,5 +223,32 @@ export class Perso {
     this.objet.position.copy(this.pos);
     this.objet.rotation.y = this.cap;
     this.objet.rotation.x = this.libre ? 1.15 : 0; // en chute libre, à plat ventre
+  }
+
+  // position reçue du réseau
+  recevoir(d) {
+    const premiere = !this.cible;
+    this.cible = d;
+    if (premiere) { this.pos.set(d[1], d[2], d[3]); this.cap = d[4]; }
+  }
+
+  // personnage piloté par un autre appareil : on glisse vers sa dernière position
+  pantin(dt, vehicules) {
+    const d = this.cible;
+    if (!d) return;
+    const [, x, y, z, cap, tangage, drapeaux, arme, veh, vie, bouclier] = d;
+    this.vie = vie; this.bouclier = bouclier;
+    this.bus = !!(drapeaux & 1); this.fantome = !!(drapeaux & 16);
+    if (arme !== this.arme) this.equiper(arme);
+    this.attente -= dt;
+    if (veh >= 0) { this.asseoir(vehicules[veh], dt); return; }
+    if (this.assis) this.descendre();
+    this.chute = !!(drapeaux & 2); this.libre = !!(drapeaux & 4); this.auSol = !!(drapeaux & 8);
+    const ax = this.pos.x, az = this.pos.z, k = Math.min(1, dt * 12);
+    if (Math.hypot(x - ax, z - az) > 20) this.pos.set(x, y, z);
+    else this.pos.set(ax + (x - ax) * k, this.pos.y + (y - this.pos.y) * k, az + (z - az) * k);
+    this.cap += Math.atan2(Math.sin(cap - this.cap), Math.cos(cap - this.cap)) * k;
+    this.tangage = tangage;
+    this.dessiner(dt, ax, az);
   }
 }

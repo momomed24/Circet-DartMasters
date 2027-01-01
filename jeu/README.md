@@ -5,6 +5,10 @@ Personnages : Malek, Jennah, Mjido, Mohammed, Sandy, Rayen, Jassim, Sajeed, Hila
 
 Coffres : une arme et deux soins. Inventaire de 5 cases. Constructions modifiables (fenêtre, porte, muret, trappe, rotation) ou destructibles.
 
+Véhicules : voitures et motos à conduire. Pouvoirs et tenues en boutique.
+
+En ligne : jusqu'à 9 appareils avec un code de partie (liaison directe entre appareils, mise en relation par le service public PeerJS). L'hôte doit garder son écran allumé.
+
 Progression sauvegardée sur l'appareil : niveaux (XP), défis qui rapportent des pièces, boutique de tenues et de pioches. Aucun argent réel.
 
 La partie commence dans un bus volant : saute quand tu veux, pilote ta chute, ouvre le planeur. Île de 640 m, 9 lieux, jusqu'à 49 bots. Toucher la mini-carte l'agrandit.

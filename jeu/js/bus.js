@@ -6,7 +6,7 @@ export const ALTITUDE = 150;
 const VITESSE = 26;
 
 export class Bus {
-  constructor(scene) {
+  constructor(scene, trajet) {
     const peinture = new THREE.MeshPhysicalMaterial({ color: 0xd8452e, metalness: .4, roughness: .3, clearcoat: 1, clearcoatRoughness: .05 });
     const blanc = new THREE.MeshPhysicalMaterial({ color: 0xf1ede2, metalness: .2, roughness: .35, clearcoat: 1 });
     const vitre = new THREE.MeshStandardMaterial({ color: 0x18222e, emissive: 0xffd9a0, emissiveIntensity: .45, roughness: .1, metalness: .5 });
@@ -36,7 +36,7 @@ export class Bus {
       this.helices.push(h);
     }
     // trajectoire rectiligne au hasard qui traverse l'île
-    const a = Math.random() * Math.PI * 2, decal = (Math.random() - .5) * 140;
+    const a = trajet.a, decal = trajet.decal;
     this.dir = new THREE.Vector3(Math.sin(a), 0, Math.cos(a));
     this.depart = new THREE.Vector3(-this.dir.x * 260 + this.dir.z * decal, ALTITUDE, -this.dir.z * 260 - this.dir.x * decal);
     this.duree = 520 / VITESSE;

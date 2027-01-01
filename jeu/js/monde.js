@@ -47,6 +47,7 @@ export class Monde {
     this.coffres = [];
     this.lots = new Map();                // géométries fixes à fusionner
     this.herbes = [];
+    this.parId = [];   // arbres et rochers numérotés, identiques sur tous les appareils
     this.sites = SITES;
     const mat = (t, extra = {}) => new THREE.MeshStandardMaterial({ map: t.map, normalMap: t.normalMap, roughnessMap: t.roughnessMap, roughness: 1, ...extra });
     this.mats = {
@@ -59,7 +60,6 @@ export class Monde {
     this.eau(q);
     this.batiments(alea(5));
     this.vegetation(alea(9), q);
-    this.vehicules(alea(3));
     this.routes();
     this.finaliser();
   }
@@ -324,7 +324,11 @@ export class Monde {
       }
     };
     const solide = (x, y, z, rayon, haut, type, pv, fn) =>
-      this.grilleCylindres.ajouter({ x, z, r: rayon, y0: y - 2, y1: y + haut, type, pv, retirer: fn }, x - rayon, x + rayon, z - rayon, z + rayon);
+      {
+      const c = { id: this.parId.length, x, z, r: rayon, y0: y - 2, y1: y + haut, type, pv, retirer: fn };
+      this.parId.push(c);
+      this.grilleCylindres.ajouter(c, x - rayon, x + rayon, z - rayon, z + rayon);
+    };
 
     const feuilles = new THREE.MeshStandardMaterial({ color: 0xffffff, alphaMap: this.tex.feuilles, alphaTest: .5, side: THREE.DoubleSide, roughness: .8 });
     const ecorce = new THREE.MeshStandardMaterial({ map: this.tex.bois.map, normalMap: this.tex.bois.normalMap, color: 0x9a8573, roughness: .95 });
@@ -412,27 +416,6 @@ export class Monde {
     for (const c of this.coffres) if (!c.ouvert) c.objet.visible = Math.hypot(c.x - p.x, c.z - p.z) < 170;
   }
 
-  // Voitures abandonnées : peinture vernie (clearcoat)
-  vehicules(r) {
-    const verre = new THREE.MeshPhysicalMaterial({ color: 0x223344, metalness: .6, roughness: .05, clearcoat: 1 });
-    const pneu = new THREE.MeshStandardMaterial({ color: 0x151515, roughness: .85 });
-    const phare = new THREE.MeshStandardMaterial({ color: 0x333333, emissive: 0xfff0b0, emissiveIntensity: 2.5 });
-    [0xd6232f, 0x1769d1, 0xf2b90f, 0x14a06a, 0x7b2fbe].forEach((couleur, i) => {
-      const [sx, sz] = SITES[i], x = sx + 3 + r() * 2, z = sz - 1, y = hauteurTerrain(x, z);
-      const vernis = new THREE.MeshPhysicalMaterial({ color: couleur, metalness: .55, roughness: .35, clearcoat: 1, clearcoatRoughness: .04 });
-      this.bloc(x, y + .75, z, 2, .7, 4, vernis);
-      this.bloc(x, y + 1.38, z - .3, 1.8, .6, 2, verre);
-      this.bloc(x, y + 1.72, z - .3, 1.85, .1, 2.05, vernis, false);
-      for (const a of [-1, 1]) {
-        for (const b of [-1.35, 1.35]) {
-          const roue = new THREE.CylinderGeometry(.42, .42, .3, 14).rotateZ(Math.PI / 2).translate(x + a, y + .42, z + b);
-          this.poserFixe(roue, pneu, x, z);
-        }
-        this.bloc(x + a * .65, y + .82, z + 2.02, .35, .18, .06, phare, false);
-      }
-    });
-  }
-
   // Hauteur du sol sous un point, en tenant compte des plateformes et rampes atteignables
   sol(x, z, y, marge = .6) {
     let h = hauteurTerrain(x, z);
@@ -497,6 +480,8 @@ export class Monde {
   }
 
   retirerCylindre(c) {
+    if (c.retire) return;
+    c.retire = true;
     c.retirer();
     this.grilleCylindres.retirer(c);
   }

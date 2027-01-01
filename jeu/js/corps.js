@@ -36,6 +36,7 @@ const G = {
   torse: profil([[0, -.04], [.14, -.02], [.13, .12], [.155, .25], [.19, .38], [.2, .45], [.15, .52], [.06, .56], [0, .57]]),
   bassin: profil([[0, -.13], [.09, -.1], [.15, -.02], [.14, .07], [0, .09]]),
   boule: new THREE.SphereGeometry(1, 14, 10),
+  doigt: new THREE.CapsuleGeometry(.0085, .05, 3, 6),
   col: new THREE.TorusGeometry(.065, .018, 8, 18).rotateX(Math.PI / 2),
   cou: new THREE.CylinderGeometry(.052, .06, .14, 12)
 };
@@ -78,8 +79,9 @@ export function creerCorps(m, tete) {
     maillage(epaule, G.bras, m.manche || m.haut);
     maillage(coude, G.boule, m.manche || m.haut, 0, 0, 0, .045);
     maillage(coude, G.avant, m.avant || m.peau);
-    maillage(main, G.boule, m.peau, 0, -.05, 0, .034, .062, .045);
-    maillage(main, G.boule, m.peau, -c * .022, -.04, .032, .016, .036, .018);
+    maillage(main, G.boule, m.peau, 0, -.038, 0, .027, .045, .042);
+    for (let i = 0; i < 4; i++) maillage(main, G.doigt, m.peau, -c * .006, -.095 + Math.abs(i - 1.5) * .006, -.029 + i * .019).rotation.z = -c * .18;
+    maillage(main, G.doigt, m.peau, -c * .02, -.048, .045).rotation.x = -.6;
     [cuisse, tibia, pied, epaule, coude, main].forEach(fusionner);
     return { c, cuisse, tibia, pied, epaule, coude };
   });
@@ -104,7 +106,7 @@ function atteindre(haut, bas, a, b, cible, pole) {
 
 const cible = new THREE.Vector3(), pole = new THREE.Vector3();
 // vit : vitesse au sol ; avant/cote : direction du déplacement vue par le personnage
-export function animer(k, dt, { vit, avant, cote, auSol, chute, libre, arme, coup, tangage }) {
+export function animer(k, dt, { vit, avant, cote, auSol, chute, libre, arme, coup, tangage, assis }) {
   k.t += dt;
   const doux = Math.min(1, dt * 10);
   k.allure += ((auSol ? vit : 0) - k.allure) * doux;
@@ -113,6 +115,18 @@ export function animer(k, dt, { vit, avant, cote, auSol, chute, libre, arme, cou
   const foulee = .55 + .5 * course, appui = .62 - .27 * course;
   if (auSol && v > .1) k.phase = (k.phase + dt * appui * v / foulee) % 1;
 
+  if (assis) {   // au volant ou au guidon
+    k.hanches.position.y = BASSIN; k.hanches.rotation.z = 0;
+    k.buste.rotation.set(assis === 'moto' ? .42 : -.08, 0, 0);
+    k.cou.rotation.set(assis === 'moto' ? -.38 : .05, 0, 0);
+    k.membres.forEach(m => {
+      const ecart = assis === 'moto' ? .2 : .13;
+      atteindre(m.cuisse, m.tibia, CUISSE, TIBIA, cible.set(m.c * ecart, assis === 'moto' ? -.52 : -.42, assis === 'moto' ? .38 : .62), pole.set(m.c * .15, .6, 1));
+      m.pied.quaternion.copy(m.cuisse.quaternion).multiply(m.tibia.quaternion).invert();
+      atteindre(m.epaule, m.coude, BRAS, AVANT, cible.set(m.c * (assis === 'moto' ? .3 : .16), assis === 'moto' ? .2 : .26, assis === 'moto' ? .45 : .4), pole.set(m.c, -.6, -.7));
+    });
+    return;
+  }
   const onde = Math.sin(k.phase * Math.PI * 4);
   const souffle = Math.sin(k.t * 1.8) * .006 * (1 - bouge);
   k.hanches.position.y = BASSIN - .025 - .045 * course + onde * (.018 + .022 * course) * bouge + souffle;

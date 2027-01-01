@@ -40,6 +40,8 @@
   <button id="bRampe" class="b bati" data-piece="rampe">◢</button>
   <button id="bPause" class="b">⏸</button>
   <button id="bSac" class="b">🎒</button>
+  <button id="bPouvoir" class="b"></button>
+  <button id="bSortir" hidden>SORTIR</button>
   <button id="bModifier" class="b" hidden>✏️</button>
   <button id="bCasser" class="b" hidden>🗑️</button>
   <button id="bSauter" hidden>SAUTER</button>
@@ -51,12 +53,33 @@
   <div id="contenuSac"></div>
 </section>
 
+<section id="enligne" class="ecran page" hidden>
+  <header><button id="quitterEnLigne" class="retour2">← Retour</button><h2>Jouer en ligne</h2><span></span></header>
+  <p id="etatReseau"></p>
+  <div id="entree">
+    <p>Un appareil crée la partie, les autres tapent son code.</p>
+    <button id="creer" class="gros-bouton">Créer une partie</button>
+    <div class="rangee"><input id="codeSaisi" maxlength="6" placeholder="CODE" autocapitalize="characters" autocomplete="off"><button id="rejoindre" class="retour2">Rejoindre</button></div>
+  </div>
+  <div id="salon" hidden>
+    <p>Code à donner à la famille :</p>
+    <strong id="code"></strong>
+    <ul id="presents"></ul>
+    <p id="attente"></p>
+    <div id="reglages">
+      <label>Mode <select id="equipe"><option value="1">Tous ensemble</option><option value="0">Chacun pour soi</option></select></label>
+      <label>Adversaires <select id="botsEnLigne"><option>9</option><option selected>19</option><option>29</option></select></label>
+      <button id="lancer" class="gros-bouton">LANCER</button>
+    </div>
+  </div>
+</section>
+
 <section id="menu" class="ecran">
   <h1>DERNIER<br><em>CERCLE</em></h1>
   <figure><img id="portrait" alt="Avatar choisi"><figcaption id="nomPerso">MALEK</figcaption></figure>
   <p id="resultat">Saute du bus volant, équipe-toi, construis et sois le dernier debout.</p>
   <div id="profil"><b>NIV. <span id="niveau">1</span></b><div><progress id="xp"></progress><small id="texteXp"></small></div><b>🪙 <span id="pieces">0</span></b></div>
-  <div class="rangee"><button id="ouvrirBoutique">🛒 Boutique</button><button id="ouvrirDefis">🎯 Défis</button></div>
+  <div class="rangee"><button id="ouvrirEnLigne">🌐 En ligne</button><button id="ouvrirBoutique">🛒 Boutique</button><button id="ouvrirDefis">🎯 Défis</button></div>
   <label>Personnage <select id="choixPerso"></select></label>
   <label>Graphismes
     <select id="qualite">
@@ -71,11 +94,13 @@
   <button id="jouer">JOUER</button>
   <button id="reprendre" hidden>REPRENDRE</button>
   <small>Tactile : joystick à gauche, glisser à droite pour viser.<br>
-  Clavier : ZQSD, Espace, clic, clic droit, R, E, H, Tab (sac), 1-6, C/V/B construire, F modifier, X casser.</small>
+  Clavier : ZQSD, Espace, clic, clic droit, R, E, H, Tab (sac), 1-6, C/V/B construire, F modifier, X casser, G pouvoir, E monter et descendre.</small>
 </section>
 <section id="boutique" class="ecran page" hidden>
   <header><button class="retour">← Retour</button><h2>Boutique</h2><b>🪙 <span id="solde"></span></b></header>
   <p id="avis"></p>
+  <h3>Personnages</h3><div id="persos" class="grille"></div>
+  <h3>Pouvoirs</h3><div id="pouvoirs" class="grille"></div>
   <h3>Tenues</h3><div id="tenues" class="grille"></div>
   <h3>Pioches</h3><div id="pioches" class="grille"></div>
 </section>
