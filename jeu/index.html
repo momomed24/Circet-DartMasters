@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0b1626">
+<title>Dernier Cercle</title>
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+</head>
+<body>
+<canvas id="vue"></canvas>
+
+<div id="hud" hidden>
+  <canvas id="carte" width="160" height="160"></canvas>
+  <div id="infos"><span>👤 <b id="vivants"></b></span><span>💀 <b id="elims"></b></span><span>🌀 <b id="zone"></b></span></div>
+  <div id="fil"></div>
+  <div id="viseur"></div>
+  <div id="lunette"></div>
+  <div id="degats"></div>
+  <div id="message"></div>
+  <div id="barres">
+    <div class="barre bouclier"><i id="bouclier"></i><span id="tBouclier"></span></div>
+    <div class="barre vie"><i id="vie"></i><span id="tVie"></span></div>
+    <div id="ressources"></div>
+  </div>
+  <div id="armes"></div>
+  <div id="joystick"><div></div></div>
+  <button id="bTir" class="b gros">🎯</button>
+  <button id="bTir2" class="b">🎯</button>
+  <button id="bSaut" class="b">⤒</button>
+  <button id="bViser" class="b">🔍</button>
+  <button id="bRecharge" class="b">⟳</button>
+  <button id="bAction" class="b" hidden>✋</button>
+  <button id="bSoin" class="b">➕</button>
+  <button id="bMur" class="b bati" data-piece="mur">▮</button>
+  <button id="bSol" class="b bati" data-piece="sol">▬</button>
+  <button id="bRampe" class="b bati" data-piece="rampe">◢</button>
+  <button id="bPause" class="b">⏸</button>
+</div>
+
+<section id="menu" class="ecran">
+  <h1>DERNIER<br><em>CERCLE</em></h1>
+  <figure><img id="portrait" alt="Avatar de Malek"><figcaption>MALEK</figcaption></figure>
+  <p id="resultat">Malek saute sur l'île, équipe-toi, construis et sois le dernier debout.</p>
+  <label>Graphismes
+    <select id="qualite">
+      <option value="bas">Fluide</option>
+      <option value="moyen" selected>Équilibré</option>
+      <option value="haut">Réaliste max</option>
+    </select>
+  </label>
+  <label>Adversaires
+    <select id="nbBots"><option>9</option><option selected>19</option><option>29</option></select>
+  </label>
+  <button id="jouer">JOUER</button>
+  <button id="reprendre" hidden>REPRENDRE</button>
+  <small>Tactile : joystick à gauche, glisser à droite pour viser.<br>
+  Clavier : ZQSD, Espace, clic, clic droit, R, E, H, 1-4, C/V/B pour construire.</small>
+</section>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

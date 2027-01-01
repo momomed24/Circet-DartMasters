@@ -1,0 +1,23 @@
+# Dernier Cercle
+
+Jeu original de type battle royale, jouable dans le navigateur (mobile et ordinateur) contre des bots.
+Héros : Malek.
+
+## Lancer
+Les modules JavaScript exigent un serveur web : `python3 -m http.server` dans ce dossier, puis http://localhost:8000.
+Une fois publié (GitHub Pages ou hébergement classique), ouvrir `/jeu/`.
+
+## Rendu
+| Effet | Où |
+|---|---|
+| Matériaux PBR, normal mapping | sol, bois, brique, pierre, métal (textures générées par le code) |
+| Alpha mapping | feuillage et herbe |
+| Shadow mapping | soleil, ombres douces qui suivent le joueur |
+| Éclairage par image | le ciel pré-filtré éclaire la scène |
+| Émissif | fenêtres, coffres, armes, phares, visières |
+| Réflexion planaire | mer et étangs (désactivée en mode « Fluide ») |
+| Particules GPU | tirs, impacts, butin, poussières |
+| Vernis (clearcoat) | voitures, armes, armures |
+| Lumière volumétrique | rayons de soleil (approximation par nappes lumineuses, légère pour mobile) |
+
+Three.js r170 (licence MIT) est inclus dans `vendor/`.
