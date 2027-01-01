@@ -25,7 +25,7 @@ export const DEFIS = [
   { id: 'victoires', texte: n => `Gagner ${n} partie(s)`, base: 1, prix: 200 }
 ];
 const CLE = 'dernier-cercle-profil';
-const neuf = () => ({ niveau: 1, xp: 0, pieces: 0, defis: {}, objets: ['classique', 'base'], tenue: 'classique', pioche: 'base' });
+const neuf = () => ({ niveau: 1, xp: 0, pieces: 0, defis: {}, objets: ['classique', 'base'], tenue: 'classique', pioche: 'base', perso: 'Malek' });
 
 export let profil = neuf();
 try { profil = { ...neuf(), ...JSON.parse(localStorage.getItem(CLE) || '{}') }; } catch { /* stockage indisponible */ }

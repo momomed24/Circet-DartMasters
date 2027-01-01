@@ -39,15 +39,25 @@
   <button id="bSol" class="b bati" data-piece="sol">▬</button>
   <button id="bRampe" class="b bati" data-piece="rampe">◢</button>
   <button id="bPause" class="b">⏸</button>
+  <button id="bSac" class="b">🎒</button>
+  <button id="bModifier" class="b" hidden>✏️</button>
+  <button id="bCasser" class="b" hidden>🗑️</button>
   <button id="bSauter" hidden>SAUTER</button>
 </div>
 
+<section id="sac" class="ecran page" hidden>
+  <header><button id="fermerSac" class="retour2">← Jouer</button><h2>Inventaire</h2><span></span></header>
+  <p id="resume"></p>
+  <div id="contenuSac"></div>
+</section>
+
 <section id="menu" class="ecran">
   <h1>DERNIER<br><em>CERCLE</em></h1>
-  <figure><img id="portrait" alt="Avatar de Malek"><figcaption>MALEK</figcaption></figure>
-  <p id="resultat">Malek saute du bus volant, équipe-toi, construis et sois le dernier debout.</p>
+  <figure><img id="portrait" alt="Avatar choisi"><figcaption id="nomPerso">MALEK</figcaption></figure>
+  <p id="resultat">Saute du bus volant, équipe-toi, construis et sois le dernier debout.</p>
   <div id="profil"><b>NIV. <span id="niveau">1</span></b><div><progress id="xp"></progress><small id="texteXp"></small></div><b>🪙 <span id="pieces">0</span></b></div>
   <div class="rangee"><button id="ouvrirBoutique">🛒 Boutique</button><button id="ouvrirDefis">🎯 Défis</button></div>
+  <label>Personnage <select id="choixPerso"></select></label>
   <label>Graphismes
     <select id="qualite">
       <option value="bas">Fluide</option>
@@ -61,7 +71,7 @@
   <button id="jouer">JOUER</button>
   <button id="reprendre" hidden>REPRENDRE</button>
   <small>Tactile : joystick à gauche, glisser à droite pour viser.<br>
-  Clavier : ZQSD, Espace, clic, clic droit, R, E, H, 1-4, C/V/B pour construire.</small>
+  Clavier : ZQSD, Espace, clic, clic droit, R, E, H, Tab (sac), 1-6, C/V/B construire, F modifier, X casser.</small>
 </section>
 <section id="boutique" class="ecran page" hidden>
   <header><button class="retour">← Retour</button><h2>Boutique</h2><b>🪙 <span id="solde"></span></b></header>

@@ -1,12 +1,15 @@
 // Personnages (joueur et bots), armes.
 import * as THREE from 'three';
-import { tenue, pioche } from './profil.js';
-import { teteMalek } from './malek.js';
+import { profil, tenue, pioche } from './profil.js';
+import { teteAmi } from './malek.js';
+import { ami } from './amis.js';
 import { creerCorps, animer, fusionner } from './corps.js';
 
 export const ARMES = {
+  pistolet: { nom: 'Pistolet', icone: '🔫', degats: 24, cadence: .3, portee: 70, disp: .014, plombs: 1, chargeur: 12, recharge: 1.2, couleur: 0x9aa4b5 },
+  rafale: { nom: 'Mitraillette', icone: '⚡', degats: 12, cadence: .08, portee: 55, disp: .035, plombs: 1, chargeur: 35, recharge: 2, auto: true, couleur: 0x22c55e },
   pioche: { nom: 'Pioche', icone: '⛏️', degats: 20, cadence: .45, portee: 3.2, disp: 0, plombs: 1, chargeur: 0 },
-  fusil: { nom: 'Fusil', icone: '🔫', degats: 17, cadence: .14, portee: 120, disp: .018, plombs: 1, chargeur: 30, recharge: 1.7, auto: true, couleur: 0x2266ff },
+  fusil: { nom: 'Fusil', icone: '🏹', degats: 17, cadence: .14, portee: 120, disp: .018, plombs: 1, chargeur: 30, recharge: 1.7, auto: true, couleur: 0x2266ff },
   pompe: { nom: 'Pompe', icone: '💥', degats: 13, cadence: .9, portee: 30, disp: .07, plombs: 8, chargeur: 5, recharge: 2.2, couleur: 0xff6a00 },
   sniper: { nom: 'Précision', icone: '🎯', degats: 90, cadence: 1.4, portee: 260, disp: .001, plombs: 1, chargeur: 1, recharge: 2, zoom: 4, couleur: 0xb040ff }
 };
@@ -80,29 +83,31 @@ export class Perso {
     this.auSol = false; this.chute = true; this.libre = false; this.bus = false;
     this.attente = 0; this.elims = 0;
 
-    const heros = nom === 'Malek';
-    const t = heros ? habit || tenue() : null;
-    if (heros) {
-      this.mats = { ...mats, pioche: matsPioche(pioche()) };
-      couleur = t.detail;
-    }
+    const def = ami(nom);
+    const heros = !!habit || nom === profil.perso;
+    // le joueur porte la tenue choisie ; « Classique » garde les vêtements du personnage
+    const choisie = heros ? habit || tenue() : null;
+    const t = choisie && choisie.id !== 'classique' ? choisie : def;
+    if (heros) this.mats = { ...mats, pioche: matsPioche(pioche()) };
+    if (t) couleur = t.detail;
     const std = (color, roughness = .8) => new THREE.MeshStandardMaterial({ color, roughness });
     const hasard = liste => liste[Math.floor(Math.random() * liste.length)];
-    const peau = std(heros ? 0xd9a583 : hasard([0xf0c6a0, 0xd9a583, 0xa9714b, 0x6e4630]), .62);
+    const peau = std(def ? def.peau : hasard([0xf0c6a0, 0xd9a583, 0xa9714b, 0x6e4630]), .62);
     const materiaux = {
       peau,
-      haut: std(heros ? t.haut : couleur, .85),
-      pantalon: std(heros ? t.pantalon : hasard([0x2b3042, 0x4a4436, 0x3d4a3a, 0x222222])),
-      chaussure: std(heros ? t.chaussure : 0x2a211c, .5),
-      detail: std(heros ? t.detail : 0x111111, .6)
+      haut: std(t ? t.haut : couleur, .85),
+      pantalon: std(t ? t.pantalon : hasard([0x2b3042, 0x4a4436, 0x3d4a3a, 0x222222])),
+      chaussure: std(t ? t.chaussure : 0x2a211c, .5),
+      detail: std(t ? t.detail : 0x111111, .6)
     };
     if (t?.lumineux) { materiaux.detail.emissive.set(t.detail); materiaux.detail.emissiveIntensity = 2.5; }
     if (t?.metal) { materiaux.haut.metalness = t.metal; materiaux.haut.roughness = .28; }
-    const tete = heros ? teteMalek() : teteBot(peau, std(hasard([0x17100c, 0x4a2c16, 0x8a5a2b, 0xc9a45c]), .9));
+    const tete = def ? teteAmi(def) : teteBot(peau, std(hasard([0x17100c, 0x4a2c16, 0x8a5a2b, 0xc9a45c]), .9));
     tete.scale.setScalar(.6);
     fusionner(tete);
     this.corps = creerCorps(materiaux, tete);
     const g = this.objet = this.corps.racine;
+    if (def?.fille) g.scale.set(.93, .97, .93);
     this.main = this.corps.prise;
     this.aile = new THREE.Mesh(G.aile, new THREE.MeshPhysicalMaterial({ color: couleur, side: THREE.DoubleSide, clearcoat: 1, roughness: .25 }));
     this.aile.position.y = 2.75;

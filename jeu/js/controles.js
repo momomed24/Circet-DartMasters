@@ -58,15 +58,19 @@ export function creerControles(canvas, surAction) {
   bouton('bSoin', () => surAction('soin'));
   bouton('bPause', () => surAction('pause'));
   bouton('bSauter', () => surAction('sauter'));
+  bouton('bSac', () => surAction('sac'));
+  bouton('bModifier', () => surAction('modifier'));
+  bouton('bCasser', () => surAction('casser'));
   for (const b of document.querySelectorAll('.bati')) b.addEventListener('pointerdown', ev => { ev.preventDefault(); surAction('bati', b.dataset.piece); });
 
   addEventListener('keydown', ev => {
     touches.add(ev.code);
     if (ev.repeat) return;
+    if (ev.code === 'Tab') ev.preventDefault();
     if (ev.code === 'Space') { e.saut = true; ev.preventDefault(); }
-    const n = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(ev.code);
+    const n = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6'].indexOf(ev.code);
     if (n >= 0) surAction('arme', n);
-    const a = { KeyR: ['recharge'], KeyE: ['ouvrir'], KeyH: ['soin'], KeyC: ['bati', 'mur'], KeyV: ['bati', 'sol'], KeyB: ['bati', 'rampe'], Escape: ['pause'] }[ev.code];
+    const a = { KeyR: ['recharge'], KeyE: ['ouvrir'], KeyH: ['soin'], KeyC: ['bati', 'mur'], KeyV: ['bati', 'sol'], KeyB: ['bati', 'rampe'], Escape: ['pause'], KeyF: ['modifier'], KeyX: ['casser'], Tab: ['sac'] }[ev.code];
     if (a) surAction(...a);
   });
   addEventListener('keyup', ev => touches.delete(ev.code));

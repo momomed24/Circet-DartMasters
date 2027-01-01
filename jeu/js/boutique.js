@@ -1,15 +1,17 @@
 // Écrans du profil : niveau, défis et boutique avec aperçus 3D.
 import * as THREE from 'three';
-import { profil, TENUES, PIOCHES, DEFIS, xpRequis, etatDefi, choisir, possede } from './profil.js';
+import { profil, TENUES, PIOCHES, DEFIS, xpRequis, etatDefi, choisir, possede, sauver } from './profil.js';
 import { Perso, modeleArme, matsPioche } from './entites.js';
 import { son, activerSon } from './audio.js';
+import { AMIS } from './amis.js';
 
 const $ = id => document.getElementById(id);
 const apercus = new Map();
 
 // toutes les vignettes sont rendues une fois avec un moteur temporaire
 function creerApercus() {
-  if (apercus.size) return;
+  if (apercus.get('pour') === profil.perso) return;
+  apercus.set('pour', profil.perso);
   const rd = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
   rd.setSize(200, 240, false);
   rd.toneMapping = THREE.ACESFilmicToneMapping;
@@ -23,7 +25,7 @@ function creerApercus() {
   const cam = new THREE.PerspectiveCamera(30, 200 / 240, .1, 20);
   const monde = { collision() {}, sol: () => 0 };
   for (const t of TENUES) {
-    const p = new Perso(new THREE.Group(), {}, t.detail, 'Malek', t);
+    const p = new Perso(new THREE.Group(), {}, t.detail, profil.perso, t);
     p.chute = false; p.auSol = true;
     p.bouger(monde, .05, 0, 0);
     p.objet.rotation.y = .35;
@@ -88,5 +90,9 @@ export function initEcrans(changement) {
   $('ouvrirDefis').addEventListener('click', () => { majDefis(); ouvrir('defis'); });
   for (const b of document.querySelectorAll('.retour'))
     b.addEventListener('click', () => { b.closest('.ecran').hidden = true; $('menu').hidden = false; changement(); });
+  const liste = $('choixPerso');
+  liste.replaceChildren(...AMIS.map(a => new Option(`${a.nom} (${a.fille ? 'fille' : 'garçon'})`, a.nom)));
+  liste.value = profil.perso;
+  liste.addEventListener('change', () => { profil.perso = liste.value; sauver(); changement(); });
   majProfil();
 }

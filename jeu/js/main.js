@@ -7,7 +7,9 @@ import { Perso, ARMES, matsArmes } from './entites.js';
 import { Construction, COUT } from './construction.js';
 import { creerControles } from './controles.js';
 import { activerSon, son } from './audio.js';
-import { portraitMalek } from './malek.js';
+import { portraitAmi } from './malek.js';
+import { AMIS, ami } from './amis.js';
+import { SOINS, CASES } from './objets.js';
 import { progresser, gagnerXp, profil, tenue } from './profil.js';
 import { initEcrans, majProfil } from './boutique.js';
 
@@ -24,7 +26,7 @@ let bus;
 
 const canvas = $('vue');
 let renderer, scene, camera, monde, ciel, soleil, rayons, particules, construction, tempete, mats;
-let joueur, persos = [], zone, partie = false, pause = false, q, sel = 0, inventaire, ressources, soins, bati = null;
+let joueur, persos = [], zone, partie = false, pause = false, q, sel = -1, sac, ressources, bati = null, soin = null, piece = null, sol = [];
 let recharge = 0, dernierT = 0, secousse = 0, message = { t: 0 };
 const temps = { value: 0 };
 const tmp = new THREE.Vector3(), visee = new THREE.Vector3(), droite = new THREE.Vector3(), HAUT = new THREE.Vector3(0, 1, 0);
@@ -64,10 +66,10 @@ function nouvellePartie() {
   scene.add(tempete);
 
   zone = { x: 0, z: 0, r: 350, phase: 0, t: PHASES[0][0], ferme: false };
-  inventaire = { pioche: { balles: 0 } };
-  ressources = 40; soins = 1; sel = 0; bati = null; recharge = 0;
+  sac = [{ type: 'soin', id: 'bandage', n: 3 }];
+  ressources = 40; sel = -1; bati = null; recharge = 0; soin = null; piece = null; sol = [];
 
-  joueur = new Perso(scene, mats, 0xffb800, 'Malek');
+  joueur = new Perso(scene, mats, 0xffb800, profil.perso);
   bus = new Bus(scene);
   joueur.cap = Math.atan2(bus.dir.x, bus.dir.z);
   joueur.tangage = -.4;
@@ -75,8 +77,10 @@ function nouvellePartie() {
   joueur.bus = true; joueur.pos.copy(bus.objet.position); joueur.objet.visible = false;
   persos = [joueur];
   const n = +$('nbBots').value;
+  // les amis non choisis jouent aussi, puis des adversaires au hasard
+  const noms = [...AMIS.map(a => a.nom).filter(x => x !== profil.perso), ...NOMS];
   for (let i = 0; i < n; i++) {
-    const b = new Perso(scene, mats, new THREE.Color().setHSL(i / n, .55, .38), NOMS[i]);
+    const b = new Perso(scene, mats, new THREE.Color().setHSL(i / n, .55, .38), noms[i]);
     b.equiper(['fusil', 'fusil', 'pompe', 'sniper'][i % 4]);
     b.bus = true; b.objet.visible = false;
     b.pos.copy(bus.objet.position);
@@ -132,16 +136,110 @@ function annoncer(texte) {
   setTimeout(() => d.remove(), 6000);
 }
 
-const ids = () => Object.keys(ARMES).filter(k => inventaire[k]);
+const objet = () => sac[sel];            // undefined = pioche
+const armeEnMain = () => (objet()?.type === 'arme' ? objet().id : 'pioche');
+const icone = o => (o.type === 'arme' ? ARMES[o.id].icone : SOINS[o.id].icone);
+const nomObjet = o => (o.type === 'arme' ? ARMES[o.id].nom : SOINS[o.id].nom);
+const quantite = o => (o.type === 'arme' ? o.balles : '×' + o.n);
+
 function majInventaire() {
-  $('armes').replaceChildren(...ids().map((id, i) => {
+  const bouton = (contenu, actif, clic) => {
     const b = document.createElement('button');
-    b.className = i === sel && !bati ? 'actif' : '';
-    b.innerHTML = `${ARMES[id].icone}<small>${ARMES[id].chargeur ? inventaire[id].balles : ARMES[id].nom}</small>`;
-    b.addEventListener('pointerdown', ev => { ev.preventDefault(); action('arme', i); });
+    b.className = actif ? 'actif' : '';
+    b.innerHTML = contenu;
+    b.addEventListener('pointerdown', ev => { ev.preventDefault(); clic(); });
     return b;
-  }));
+  };
+  const cases = [bouton('⛏️<small>Pioche</small>', sel < 0 && !bati, () => action('arme', 0))];
+  for (let i = 0; i < CASES; i++) {
+    const o = sac[i];
+    cases.push(bouton(o ? `${icone(o)}<small>${quantite(o)}</small>` : '', o && i === sel && !bati, () => action('arme', i + 1)));
+  }
+  $('armes').replaceChildren(...cases);
   for (const b of document.querySelectorAll('.bati')) b.classList.toggle('actif', b.dataset.piece === bati);
+  if (!$('sac').hidden) majSac();
+}
+
+function equiper(i) {
+  sel = i; bati = null; recharge = 0;
+  joueur.equiper(armeEnMain());
+  majInventaire();
+}
+
+// écran d'inventaire : utiliser ou jeter chaque objet
+function majSac() {
+  const lignes = sac.map((o, i) => {
+    const d = document.createElement('div'), s = o.type === 'soin' ? SOINS[o.id] : null;
+    const detail = s ? `${s.vie ? '+' + s.vie + ' vie' : '+' + s.bouclier + ' bouclier'} (jusqu'à ${s.plafond}) • ×${o.n}` : `Dégâts ${ARMES[o.id].degats}${ARMES[o.id].plombs > 1 ? '×' + ARMES[o.id].plombs : ''} • ${o.balles}/${ARMES[o.id].chargeur} balles`;
+    d.innerHTML = `<i>${icone(o)}</i><span><b>${nomObjet(o)}</b><small>${detail}</small></span><button>${s ? 'Utiliser' : 'Équiper'}</button><button>Jeter</button>`;
+    const [utiliser, jeter] = d.querySelectorAll('button');
+    utiliser.addEventListener('click', () => { $('sac').hidden = true; action('arme', i + 1); });
+    jeter.addEventListener('click', () => {
+      poserAuSol(sac.splice(i, 1)[0]);
+      if (sel >= sac.length || sel === i) equiper(-1);
+      else { if (sel > i) sel--; majInventaire(); }
+    });
+    return d;
+  });
+  $('contenuSac').replaceChildren(...lignes);
+  $('resume').textContent = `${sac.length} / ${CASES} cases • 🪵 ${ressources} matériaux`;
+}
+
+// objets posés par terre (sac plein ou jetés)
+function poserAuSol(o) {
+  const couleur = o.type === 'arme' ? ARMES[o.id].couleur : SOINS[o.id].couleur;
+  const m = new THREE.Mesh(new THREE.OctahedronGeometry(.32), new THREE.MeshStandardMaterial({ color: couleur, emissive: couleur, emissiveIntensity: 1.6 }));
+  const a = Math.random() * 7, x = joueur.pos.x + Math.cos(a) * 1.4, z = joueur.pos.z + Math.sin(a) * 1.4;
+  m.position.set(x, monde.sol(x, z, joueur.pos.y, 1) + .7, z);
+  scene.add(m);
+  sol.push({ o, m });
+}
+
+// range un objet dans le sac ; faux s'il n'y a pas de place
+function ranger(o) {
+  if (o.type === 'soin') {
+    const pile = sac.find(x => x.type === 'soin' && x.id === o.id && x.n < SOINS[o.id].max);
+    if (pile) {
+      const ajout = Math.min(o.n, SOINS[o.id].max - pile.n);
+      pile.n += ajout; o.n -= ajout;
+      if (!o.n) return true;
+    }
+  }
+  if (sac.length >= CASES) return false;
+  sac.push(o);
+  return true;
+}
+
+function commencerSoin(i) {
+  const o = sac[i], s = SOINS[o.id], jauge = s.vie ? joueur.vie : joueur.bouclier;
+  if (jauge >= s.plafond) return dire(`${s.nom} : inutile au-dessus de ${s.plafond}`);
+  soin = { o, t: s.duree };
+  dire(`${s.nom}…`, s.duree);
+}
+
+function finirSoin() {
+  const o = soin.o, s = SOINS[o.id];
+  soin = null;
+  if (s.vie) joueur.vie = Math.min(s.plafond, joueur.vie + s.vie);
+  else joueur.bouclier = Math.min(s.plafond, joueur.bouclier + s.bouclier);
+  if (!--o.n) {
+    const i = sac.indexOf(o);
+    sac.splice(i, 1);
+    if (sel === i) equiper(-1);
+    else if (sel > i) sel--;
+  }
+  majInventaire();
+  son('soin');
+  particules.emettre(tmp.copy(joueur.pos).setY(joueur.pos.y + 1), s.couleur, 40, { vitesse: 1.5, gravite: -3, vie: 1 });
+}
+
+const objetProche = () => sol.find(x => x.m.position.distanceTo(joueur.pos) < 2.4);
+function ramasser(x) {
+  if (!ranger(x.o)) return dire('Sac plein : jette un objet (🎒)');
+  scene.remove(x.m);
+  sol.splice(sol.indexOf(x), 1);
+  son('butin');
+  majInventaire();
 }
 
 function action(nom, arg) {
@@ -153,10 +251,11 @@ function action(nom, arg) {
     return;
   }
   if (joueur.bus || joueur.chute) return;
-  if (nom === 'arme' && ids()[arg]) {
-    sel = arg; bati = null; recharge = 0;
-    joueur.equiper(ids()[sel]);
-    majInventaire();
+  if (nom === 'arme') {             // 0 = pioche, puis les cases du sac
+    const i = arg - 1;
+    if (i < 0) equiper(-1);
+    else if (sac[i]?.type === 'arme') equiper(i);
+    else if (sac[i]) commencerSoin(i);
   } else if (nom === 'bati') {
     bati = bati === arg ? null : arg;
     majInventaire();
@@ -164,40 +263,57 @@ function action(nom, arg) {
     if (ressources < COUT) return dire('Pas assez de matériaux : utilise la pioche');
     const p = construction.poser(bati, joueur);
     if (p) { ressources -= COUT; defi('constructions'); son('bati'); particules.emettre(p.mesh.position, 0x66aaff, 24, { vitesse: 3, gravite: 2 }); }
+  } else if (nom === 'modifier' && piece) {
+    construction.modifier(piece);
+    son('bati');
+  } else if (nom === 'casser' && piece) {
+    construction.detruire(piece);
+    piece = null;
+    ressources += COUT / 2;
+    son('choc');
+  } else if (nom === 'sac') {
+    $('sac').hidden = !$('sac').hidden;
+    controles.tir = false;
+    document.exitPointerLock?.();
+    if (!$('sac').hidden) majSac();
   } else if (nom === 'recharge') lancerRecharge();
   else if (nom === 'ouvrir') ouvrir();
   else if (nom === 'soin') {
-    if (!soins) return dire('Aucune trousse de soin');
-    if (joueur.vie >= 100 && joueur.bouclier >= 100) return dire('Déjà en pleine forme');
-    soins--; joueur.vie = Math.min(100, joueur.vie + 50); joueur.bouclier = Math.min(100, joueur.bouclier + 50);
-    son('soin'); particules.emettre(tmp.copy(joueur.pos).setY(joueur.pos.y + 1), 0x44ff99, 40, { vitesse: 1.5, gravite: -3, vie: 1 });
+    // utilise le premier soin utile
+    const i = sac.findIndex(o => o.type === 'soin' && (SOINS[o.id].vie ? joueur.vie : joueur.bouclier) < SOINS[o.id].plafond);
+    if (i < 0) return dire('Aucun soin utile dans le sac');
+    commencerSoin(i);
   }
 }
 
 function lancerRecharge() {
-  const id = ids()[sel], a = ARMES[id];
-  if (a.chargeur && !recharge && inventaire[id].balles < a.chargeur) { recharge = a.recharge; dire('Rechargement…', a.recharge); }
+  const o = objet(), a = ARMES[armeEnMain()];
+  if (a.chargeur && !recharge && o.balles < a.chargeur) { recharge = a.recharge; dire('Rechargement…', a.recharge); }
 }
 
 const coffreProche = () => monde.coffres.find(c => !c.ouvert && Math.hypot(c.x - joueur.pos.x, c.z - joueur.pos.z) < 2.6 && Math.abs(c.y - joueur.pos.y) < 3);
 function ouvrir() {
   const c = coffreProche();
-  if (!c) return;
+  if (!c) { const x = objetProche(); if (x) ramasser(x); return; }
   c.ouvert = true;
-  defi('coffres');
   scene.remove(c.objet);
-  const manquantes = ['fusil', 'pompe', 'sniper'].filter(k => !inventaire[k]);
-  const id = manquantes.length ? manquantes[Math.floor(Math.random() * manquantes.length)] : null;
-  if (id) {
-    inventaire[id] = { balles: ARMES[id].chargeur };
-    action('arme', ids().indexOf(id));
-  }
-  soins++;
-  joueur.bouclier = Math.min(100, joueur.bouclier + 35);
+  defi('coffres');
+  // chaque coffre : une arme (de préférence nouvelle) et deux soins
+  const hasard = l => l[Math.floor(Math.random() * l.length)];
+  const armes = Object.keys(ARMES).filter(k => k !== 'pioche');
+  const nouvelles = armes.filter(k => !sac.some(o => o.id === k));
+  const arme = hasard(nouvelles.length ? nouvelles : armes);
+  const butin = [{ type: 'arme', id: arme, balles: ARMES[arme].chargeur }];
+  for (const id of [hasard(['bandage', 'trousse']), hasard(['mini', 'potion'])]) butin.push({ type: 'soin', id, n: SOINS[id].lot });
+  const noms = butin.map(o => nomObjet(o) + (o.n > 1 ? ' ×' + o.n : ''));
+  let plein = false;
+  for (const o of butin) if (!ranger(o)) { poserAuSol(o); plein = true; }
   ressources += 30;
+  if (sel < 0) { const i = sac.findIndex(o => o.type === 'arme'); if (i >= 0) equiper(i); }
+  majInventaire();
   son('butin');
   particules.emettre(tmp.set(c.x, c.y + .8, c.z), 0xffd23f, 60, { vitesse: 3, vie: 1.2, gravite: 5 });
-  dire(`${id ? ARMES[id].nom + ' • ' : ''}Bouclier +35 • Soin +1 • Matériaux +30`, 3);
+  dire(`${noms.join(' • ')} • Matériaux +30${plein ? ' (sac plein : le reste est au sol)' : ''}`, 4);
 }
 
 // Distance d'impact d'un rayon sur un personnage (corps et tête)
@@ -225,7 +341,7 @@ function eliminer(p, auteur) {
   if (auteur) {
     auteur.elims++;
     annoncer(`${auteur.nom} ➤ ${p.nom}`);
-    if (auteur === joueur) { defi('elims'); ressources += 30; if (ids().length === 1) dire('Élimination !'); }
+    if (auteur === joueur) { defi('elims'); ressources += 30; dire('Élimination !'); }
   } else annoncer(`${p.nom} a été emporté`);
   const vivants = persos.filter(x => !x.mort);
   if (p === joueur) finir(false, vivants.length + 1);
@@ -318,7 +434,7 @@ function majJoueur(dt) {
   if (joueur.mort) return eliminer(joueur, null);
 
   // caméra à l'épaule
-  const id = ids()[sel], a = ARMES[id];
+  const id = armeEnMain(), a = ARMES[id], o2 = objet();
   const zoom = controles.viser && a.zoom ? a.zoom : controles.viser ? 1.5 : 1;
   const fov = 68 / zoom;
   camera.fov += (fov - camera.fov) * Math.min(1, dt * 12);
@@ -336,20 +452,24 @@ function majJoueur(dt) {
   $('lunette').style.display = zoom > 2 ? 'block' : 'none';
 
   joueur.attente -= dt;
-  if (recharge > 0 && (recharge -= dt) <= 0) { recharge = 0; inventaire[id].balles = a.chargeur; majInventaire(); }
+  if (recharge > 0 && (recharge -= dt) <= 0) { recharge = 0; o2.balles = a.chargeur; majInventaire(); }
+  // tirer ou changer d'objet interrompt le soin
+  if (soin && (controles.tir || joueur.chute)) { soin = null; dire('Soin interrompu'); }
+  else if (soin && (soin.t -= dt) <= 0) finirSoin();
   if (controles.tir && !bati && !joueur.chute && joueur.attente <= 0 && !recharge) {
-    if (a.chargeur && !inventaire[id].balles) lancerRecharge();
+    if (a.chargeur && !o2.balles) lancerRecharge();
     else {
       joueur.attente = a.cadence;
       // on part du plan du joueur pour ne pas toucher ce qui est derrière lui
       const o = camera.position.clone().addScaledVector(visee, libre);
       if (id === 'pioche') o.set(joueur.pos.x, joueur.pos.y + 1.2, joueur.pos.z);
       tirer(joueur, o, visee.clone(), id, controles.viser ? .35 : 1);
-      if (a.chargeur) { inventaire[id].balles--; majInventaire(); }
+      if (a.chargeur) { o2.balles--; majInventaire(); }
       if (!a.auto && a.chargeur) controles.tir = false;
     }
   }
   construction.apercu(bati, joueur);
+  piece = construction.visee(camera.position, visee, joueur.pos);
 }
 
 function majBot(b, dt) {
@@ -502,8 +622,10 @@ function majHUD(dt) {
   $('zone').textContent = PHASES[zone.phase] ? Math.ceil(Math.max(0, zone.t)) + ' s' : 'final';
   $('vie').style.width = joueur.vie + '%'; $('tVie').textContent = Math.ceil(joueur.vie);
   $('bouclier').style.width = joueur.bouclier + '%'; $('tBouclier').textContent = Math.ceil(joueur.bouclier);
-  $('ressources').textContent = `🪵 ${ressources}   ➕ ${soins}`;
-  $('bAction').hidden = !coffreProche();
+  $('ressources').textContent = `🪵 ${ressources}`;
+  $('bAction').hidden = !coffreProche() && !objetProche();
+  $('bModifier').hidden = $('bCasser').hidden = !piece || joueur.chute || joueur.bus;
+  for (const x of sol) x.m.rotation.y += dt * 2;
   $('degats').style.opacity = Math.max(0, $('degats').style.opacity - dt * 2);
   if (message.t > 0 && (message.t -= dt) <= 0) $('message').textContent = '';
 }
@@ -551,6 +673,7 @@ function mettrePause() {
 function finir(victoire, place) {
   partie = false;
   controles.tir = false;
+  $('sac').hidden = true;
   document.exitPointerLock?.();
   defi('parties');
   if (place <= 10) defi('top10');
@@ -587,8 +710,13 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && par
 const memo = sessionStorage.getItem('qualite');
 if (memo) $('qualite').value = memo;
 requestAnimationFrame(boucle);
-const majPortrait = () => { $('portrait').src = portraitMalek(256, tenue().haut); };
+const majPortrait = () => {
+  const a = ami(profil.perso), t = tenue();
+  $('portrait').src = portraitAmi(a, t.id === 'classique' ? a.haut : t.haut);
+  $('nomPerso').textContent = a.nom.toUpperCase();
+};
+$('fermerSac').addEventListener('click', () => { $('sac').hidden = true; });
 majPortrait();
 initEcrans(majPortrait);
 // accès pour les tests automatiques
-window.jeu = { get etat() { return { partie, joueur, persos, monde, zone, inventaire, ressources, renderer, bus }; }, avancer, action };
+window.jeu = { get etat() { return { partie, joueur, persos, monde, zone, sac, sel, construction, piece, ressources, renderer, bus }; }, avancer, action };
